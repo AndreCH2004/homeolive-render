@@ -1,0 +1,26 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+\getenv clave HOMEOLIVE_ACCOUNT_PASSWORD
+\prompt 'Nombre del empleado: ' nombre
+\prompt 'DNI del empleado: ' dni
+\prompt 'Usuario: ' usuario
+\prompt 'Correo: ' correo
+\prompt 'Rol (administrador, vendedor, quimico_farmaceutico, gestor_envios, agente_finanzas): ' rol
+
+BEGIN;
+CREATE TEMP TABLE nueva_cuenta (
+    clave text NOT NULL CHECK (octet_length(clave) BETWEEN 12 AND 72),
+    rol text NOT NULL CHECK (rol IN ('administrador', 'vendedor', 'quimico_farmaceutico', 'gestor_envios', 'agente_finanzas'))
+) ON COMMIT DROP;
+INSERT INTO nueva_cuenta VALUES (:'clave', :'rol');
+\unset clave
+WITH empleado_nuevo AS (
+    INSERT INTO empleado (nombre_empleado, dni_empleado, cargo)
+    SELECT :'nombre', :'dni', CASE rol WHEN 'administrador' THEN 'administracion' ELSE rol END
+    FROM nueva_cuenta
+    RETURNING id_empleado
+)
+INSERT INTO usuario (username, correo_user, password, rol_sistema, id_empleado)
+SELECT lower(trim(:'usuario')), lower(trim(:'correo')), crypt(clave, gen_salt('bf', 12)), rol, id_empleado
+FROM empleado_nuevo CROSS JOIN nueva_cuenta;
+COMMIT;

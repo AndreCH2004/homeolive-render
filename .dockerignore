@@ -1,0 +1,4 @@
+target/
+documentos/
+.git/
+.env*

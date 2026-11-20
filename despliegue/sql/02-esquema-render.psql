@@ -1,0 +1,5 @@
+\set ON_ERROR_STOP on
+BEGIN;
+\ir ../../src/main/resources/schema.sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+COMMIT;
