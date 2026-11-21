@@ -267,4 +267,5 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
 .preparation-list > div.prep-done .prep-check { color: #fff; border-color: #2fa36b; background: #2fa36b; }
 .preparation-list > div:not(.prep-done) .prep-check svg { opacity: .25; }
 .login-error { margin: 0 0 4px; }
+.login-captcha { margin: -6px 0 22px; overflow-x: auto; }
 .inline-form { display: contents; }

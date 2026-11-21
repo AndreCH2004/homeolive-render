@@ -31,3 +31,11 @@ Con el script 03, provisiona las cuentas autorizadas siguiendo el Word. Configur
 5. En Environment configura HOMEOLIVE_DB_URL como `jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require`, HOMEOLIVE_DB_USER como el usuario de la base y HOMEOLIVE_DB_PASSWORD como su contraseña. Toma estos valores del apartado Internal de Render Postgres. El Dockerfile ya activa los perfiles prod y render. Render inyecta PORT y gestiona HTTPS.
 6. Abre el enlace de Render con `/login`, entra con la cuenta de aplicación creada en el paso 3 y carga el catálogo desde Categorías y presentaciones. Registra un pedido ficticio y comprueba que sigue existiendo tras un nuevo despliegue.
 7. Antes de exponer, abre el enlace para despertar la instancia. Render Free suspende el servicio tras 15 minutos sin tráfico y la base gratuita vence a los 30 días.
+
+## reCAPTCHA en el login (opcional)
+
+1. En https://www.google.com/recaptcha/admin crea un sitio **reCAPTCHA v2 · «No soy un robot»** y agrega como dominios `localhost` y el de Render (por ejemplo `tuapp.onrender.com`, sin `https://`).
+2. En Render, en el Web Service, abre Environment y define `RECAPTCHA_SITE_KEY` (clave del sitio) y `RECAPTCHA_SECRET` (clave secreta). Render reinicia el servicio.
+3. Sin esas variables el captcha queda desactivado. Si defines solo una de las dos, la aplicación no arranca, para que no se quede sin captcha por error.
+
+Para probar en local, define las dos variables antes de arrancar (`$env:RECAPTCHA_SITE_KEY="..."` y `$env:RECAPTCHA_SECRET="..."` en PowerShell). Google ofrece claves de prueba que siempre aprueban, pero no sirven para producción.

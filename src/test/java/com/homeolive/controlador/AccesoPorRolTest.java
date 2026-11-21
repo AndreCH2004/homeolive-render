@@ -77,11 +77,12 @@ class AccesoPorRolTest extends PruebaIntegracion {
     void elAdministradorAccedeATodasSusVistasYEsElUnicoQueExporta() throws Exception {
         MockHttpSession sesion = entrarComo(Rol.ADMINISTRADOR);
         for (String ruta : new String[]{"/inicio", "/admin-clientes", "/admin-pedidos", "/categorias-presentaciones",
-                "/clientes-pedidos", "/resumen-pedidos", "/resumen-ventas"}) {
+                "/clientes-pedidos", "/resumen-pedidos", "/resumen-ventas", "/envios-pendientes"}) {
             mvc.perform(get(ruta).session(sesion)).andExpect(status().isOk());
         }
         mvc.perform(get("/resumen-ventas").session(sesion)).andExpect(content().string(containsString("Exportar")));
         mvc.perform(get("/registro-pedidos").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(get("/pedidos-pendientes").session(sesion)).andExpect(status().isForbidden());
     }
 
     @Test
