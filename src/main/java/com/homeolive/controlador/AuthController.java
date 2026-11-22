@@ -6,6 +6,8 @@ import com.homeolive.modelo.AutenticacionModelo;
 import com.homeolive.modelo.ReglaNegocioException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class AuthController {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     static final String MENSAJE_CAPTCHA = "Confirma que no eres un robot e inténtalo de nuevo.";
 
@@ -41,6 +45,7 @@ public class AuthController {
                          HttpServletRequest request, Model model) {
         // El captcha se comprueba antes que la contraseña y no cuenta como intento fallido del usuario.
         if (!captcha.verificar(respuestaCaptcha, request.getRemoteAddr())) {
+            log.warn("Captcha no superado en el login para el usuario: {}", paraLog(usuario));
             model.addAttribute("error", MENSAJE_CAPTCHA);
             model.addAttribute("identificador", usuario);
             datosCaptcha(model);
@@ -56,11 +61,19 @@ public class AuthController {
             request.getSession(true).setAttribute(UsuarioSesion.SESION, autenticado);
             return "redirect:/inicio";
         } catch (ReglaNegocioException e) {
+            // Solo se registra el usuario escrito y el motivo genérico; nunca la contraseña.
+            log.warn("Intento de login fallido para el usuario: {} ({})", paraLog(usuario), e.getMessage());
             model.addAttribute("error", e.getMessage());
             model.addAttribute("identificador", usuario);
             datosCaptcha(model);
             return "login";
         }
+    }
+
+    /** Recorta y limpia el texto escrito por el visitante para que no pueda falsear líneas del log. */
+    private static String paraLog(String texto) {
+        String limpio = texto == null ? "" : texto.replaceAll("[\\p{Cntrl}]", " ").trim();
+        return limpio.length() > 60 ? limpio.substring(0, 60) + "…" : limpio;
     }
 
     private void datosCaptcha(Model model) {
