@@ -1,8 +1,29 @@
-<div xmlns:th="http://www.thymeleaf.org" th:fragment="campos" class="fields-grid">
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="campos" class="fields-grid clave-campos" data-clave>
   <label class="field"><span>Nueva contraseña</span>
-    <input type="password" name="nueva" autocomplete="new-password" minlength="8" maxlength="72" required="required"/>
+    <input type="password" id="clave-nueva" name="nueva" autocomplete="new-password" required="required"
+           aria-describedby="clave-requisitos"/>
   </label>
+  <div class="clave-guia" id="clave-requisitos">
+    <p>Requisitos de la contraseña</p>
+    <ul class="clave-sugerencias">
+      <li data-longitud-minima>Al menos 8 caracteres</li>
+      <li data-longitud-maxima>Hasta 72 bytes</li>
+    </ul>
+    <div data-clave-guia hidden>
+      <p>Sugerencias para una contraseña más fuerte</p>
+      <ul class="clave-sugerencias">
+        <li data-regla="mayuscula">Una mayúscula</li>
+        <li data-regla="minuscula">Una minúscula</li>
+        <li data-regla="numero">Un número</li>
+      </ul>
+    </div>
+  </div>
   <label class="field"><span>Confirma la nueva contraseña</span>
-    <input type="password" name="confirmacion" autocomplete="new-password" minlength="8" maxlength="72" required="required"/>
+    <input type="password" id="clave-confirmacion" name="confirmacion" autocomplete="new-password" required="required"
+           aria-describedby="clave-coincidencia"/>
   </label>
+  <p class="clave-coincidencia" id="clave-coincidencia" hidden></p>
+  <button type="button" class="button button-ghost clave-mostrar" data-mostrar-clave
+          aria-controls="clave-nueva clave-confirmacion" aria-pressed="false" hidden>Mostrar contraseñas nuevas</button>
+  <p class="cuenta-solo-lector" role="status" data-clave-estado></p>
 </div>

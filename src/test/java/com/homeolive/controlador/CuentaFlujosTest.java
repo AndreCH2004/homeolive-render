@@ -113,7 +113,8 @@ class CuentaFlujosTest {
         mvc.perform(get(CUENTA).session(sesion)).andExpect(content().string(containsString("Sin verificar")));
         String codigo = emitirVerificacion(sesion);
         mvc.perform(get(CUENTA).session(sesion)).andExpect(content().string(containsString("Verificación pendiente")))
-                .andExpect(content().string(containsString("Dígito 6 de 6")));
+                .andExpect(content().string(containsString("Código de 6 dígitos")))
+                .andExpect(content().string(containsString("autocomplete=\"one-time-code\"")));
         confirmar(VERIFICAR, sesion, incorrecto(codigo)).andExpect(flash().attributeExists("error"));
         confirmar(VERIFICAR, sesion, codigo).andExpect(flash().attributeExists("exito"));
         confirmar(VERIFICAR, sesion, codigo).andExpect(flash().attributeExists("error"));
