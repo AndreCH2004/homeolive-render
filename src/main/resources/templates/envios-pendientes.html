@@ -99,6 +99,7 @@
       </div>
       <form th:action="@{/envios-pendientes}" method="post" data-base="/envios-pendientes"
             data-sufijo="por-confirmar" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
           <label class="field">
             <span>Courier</span>
@@ -127,6 +128,7 @@
       </div>
       <form th:action="@{/envios-pendientes}" method="post" data-base="/envios-pendientes"
             data-sufijo="entregado" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="check-stack">
           <label class="check-field">
             <input type="checkbox" name="clienteConfirmo" value="true" required="required"/>
@@ -151,6 +153,7 @@
       </div>
       <form th:action="@{/envios-pendientes}" method="post" data-base="/envios-pendientes"
             data-sufijo="entregado" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="check-stack">
           <label class="check-field">
             <input type="checkbox" name="plataformaListo" value="true" required="required"/>

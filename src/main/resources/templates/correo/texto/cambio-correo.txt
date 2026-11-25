@@ -1,0 +1,11 @@
+Homeolive · Curenci
+
+Confirma tu nuevo correo
+
+Usa este código para confirmar el cambio de correo de tu cuenta.
+
+Código: [[${codigo}]]
+El código vence en [[${minutos}]] minutos. No compartas este código.
+Si no solicitaste esta acción, ignora este mensaje.
+
+Homeolive · Equipo de Curenci · Mensaje automático

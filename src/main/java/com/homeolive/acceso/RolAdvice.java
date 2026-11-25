@@ -8,6 +8,11 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 @ControllerAdvice
 public class RolAdvice {
 
+    @ModelAttribute("_csrf")
+    public String csrf(HttpServletRequest request) {
+        return CsrfFiltro.token(request.getSession());
+    }
+
     @ModelAttribute("usuario")
     public UsuarioSesion usuario(HttpServletRequest request) {
         return UsuarioSesion.de(request.getSession(false));

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Recuperar contraseña · Homeolive</title>
+  <link rel="stylesheet" th:href="@{/css/reset.css}"/>
+  <link rel="stylesheet" th:href="@{/css/homeolive.css}"/>
+  <script th:src="@{/js/codigo.js}" defer="defer"></script>
+</head>
+<body>
+<main class="content">
+  <section class="card form-card fields-grid">
+    <h1>Recuperar contraseña</h1>
+    <div class="flash flash-error" th:if="${error}" th:text="${error}" role="alert"></div>
+    <div class="success-banner" th:if="${exito}" th:text="${exito}" role="status"></div>
+    <form class="fields-grid" th:if="${paso == 'correo'}" method="post" th:action="@{/recuperar-clave}">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <label class="field"><span>Correo de tu cuenta</span>
+        <input type="email" name="correo" autocomplete="email" maxlength="200" required="required"/>
+      </label>
+      <button type="submit" class="button button-primary">Solicitar código</button>
+    </form>
+
+    <th:block th:if="${paso == 'codigo'}">
+      <form class="fields-grid" method="post" th:action="@{/recuperar-clave/codigo}" data-confirmar-codigo="">
+        <input th:replace="~{fragments/csrf :: campo}"/>
+        <div th:replace="~{fragments/codigo :: campo}"></div>
+        <button type="submit" class="button button-primary">Confirmar código</button>
+      </form>
+      <form class="fields-grid" method="post" th:action="@{/recuperar-clave}">
+        <input th:replace="~{fragments/csrf :: campo}"/>
+        <input type="hidden" name="reenviar" value="true"/>
+        <button type="submit" class="button button-secondary" th:data-espera="${esperaReenvio}">Reenviar código</button>
+      </form>
+      <a class="button button-ghost" th:href="@{/recuperar-clave}">Usar otro correo</a>
+    </th:block>
+
+    <form class="fields-grid" th:if="${paso == 'nueva'}" method="post" th:action="@{/recuperar-clave/nueva}">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <div th:replace="~{fragments/clave :: campos}"></div>
+      <button type="submit" class="button button-primary">Guardar contraseña</button>
+    </form>
+    <a class="button button-ghost" th:href="@{/login}">Volver al inicio de sesión</a>
+  </section>
+</main>
+</body>
+</html>

@@ -40,6 +40,7 @@
               </button>
               <form th:action="@{'/admin-clientes/' + ${c.id()} + '/eliminar'}" method="post"
                     th:attr="data-confirmar='¿Eliminar al cliente «' + ${c.nombre()} + '»?'">
+        <input th:replace="~{fragments/csrf :: campo}"/>
                 <button type="submit" class="danger-icon" aria-label="Eliminar">
                   <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
                 </button>
@@ -61,6 +62,7 @@
         </button>
       </div>
       <form th:action="@{/admin-clientes}" method="post" data-base="/admin-clientes" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
           <label class="field"><span>Nombre y apellidos</span><input name="nombre" maxlength="100" required="required"/></label>
           <label class="field"><span>DNI</span><input name="dni" maxlength="8" minlength="8" inputmode="numeric" pattern="[0-9]{8}" required="required"/></label>

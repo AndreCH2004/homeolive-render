@@ -3,6 +3,7 @@ package com.homeolive.acceso;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public enum Rol {
 
@@ -30,7 +31,7 @@ public enum Rol {
     Rol(String etiqueta, String claveBd, Vista... vistas) {
         this.etiqueta = etiqueta;
         this.claveBd = claveBd;
-        this.vistas = List.of(vistas);
+        this.vistas = Stream.concat(Arrays.stream(vistas), Stream.of(Vista.MI_CUENTA)).toList();
     }
 
     public String etiqueta() {
@@ -51,7 +52,7 @@ public enum Rol {
     }
 
     public List<Vista> accesosRapidos() {
-        return vistas.stream().filter(v -> v != Vista.INICIO).limit(3).toList();
+        return vistas.stream().filter(v -> v != Vista.INICIO && v != Vista.MI_CUENTA).limit(3).toList();
     }
 
     public boolean puedeExportar() {

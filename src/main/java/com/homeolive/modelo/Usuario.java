@@ -4,5 +4,9 @@ import com.homeolive.acceso.Rol;
 
 /** Cuenta de acceso (USUARIO) unida al empleado que la usa. Guarda el hash BCrypt, nunca la clave. */
 public record Usuario(long id, String username, String correo, String passwordHash, Rol rol,
-                      long idEmpleado, String nombreEmpleado) {
+                      long idEmpleado, String nombreEmpleado, long versionSesion) {
+    public Usuario(long id, String username, String correo, String passwordHash, Rol rol,
+                   long idEmpleado, String nombreEmpleado) {
+        this(id, username, correo, passwordHash, rol, idEmpleado, nombreEmpleado, 0);
+    }
 }

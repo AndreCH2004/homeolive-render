@@ -10,7 +10,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static com.homeolive.controlador.PeticionesConCsrf.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Recorrido completo del negocio: vendedor → químico → gestor de envíos, por Motorizado y por courier. */

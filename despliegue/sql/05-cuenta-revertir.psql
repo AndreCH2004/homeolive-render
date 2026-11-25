@@ -1,0 +1,11 @@
+\set ON_ERROR_STOP on
+-- Solo para ejecución manual con una versión de la aplicación anterior a esta migración.
+-- Elimina el historial de verificación, desafíos, autorizaciones y límites agregados.
+BEGIN;
+DROP TABLE IF EXISTS limite_solicitud;
+DROP TABLE IF EXISTS autorizacion_clave;
+DROP TABLE IF EXISTS otp_desafio;
+DROP INDEX IF EXISTS uq_usuario_correo_normalizado;
+ALTER TABLE usuario DROP COLUMN IF EXISTS correo_verificado_en;
+ALTER TABLE usuario DROP COLUMN IF EXISTS version_sesion;
+COMMIT;

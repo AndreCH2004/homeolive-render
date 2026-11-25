@@ -26,10 +26,13 @@
     </a>
   </nav>
 
-  <a class="logout-button" th:href="@{/logout}">
-    <svg th:replace="~{fragments/iconos :: icono('logout', 18)}"></svg>
-    <span>Cerrar sesión</span>
-  </a>
+  <form class="logout-form" method="post" th:action="@{/logout}">
+    <input th:replace="~{fragments/csrf :: campo}"/>
+    <button class="logout-button" type="submit">
+      <svg th:replace="~{fragments/iconos :: icono('logout', 18)}"></svg>
+      <span>Cerrar sesión</span>
+    </button>
+  </form>
 </aside>
 
 </body>

@@ -3,6 +3,8 @@ package com.homeolive.dao.jdbc;
 import com.homeolive.acceso.Rol;
 import com.homeolive.dao.UsuarioDao;
 import com.homeolive.modelo.Usuario;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -15,6 +17,7 @@ import java.util.Optional;
 @Repository
 public class UsuarioDaoJdbc implements UsuarioDao {
 
+    private static final Logger log = LoggerFactory.getLogger(UsuarioDaoJdbc.class);
     private final NamedParameterJdbcTemplate jdbc;
 
     public UsuarioDaoJdbc(NamedParameterJdbcTemplate jdbc) {
@@ -24,12 +27,12 @@ public class UsuarioDaoJdbc implements UsuarioDao {
     @Override
     public Optional<Usuario> buscarPorUsernameOCorreo(String identificador) {
         String clave = identificador == null ? "" : identificador.trim().toLowerCase(Locale.ROOT);
-        return jdbc.query("""
+        var encontrados = jdbc.query("""
                 SELECT u.id_usuario, u.username, u.correo_user, u.password, u.rol_sistema,
-                       u.id_empleado, e.nombre_empleado
+                       u.id_empleado, e.nombre_empleado, u.version_sesion
                 FROM usuario u
                 JOIN empleado e ON e.id_empleado = u.id_empleado
-                WHERE LOWER(u.username) = :clave OR LOWER(u.correo_user) = :clave
+                WHERE LOWER(TRIM(u.username)) = :clave OR LOWER(TRIM(u.correo_user)) = :clave
                 """, new MapSqlParameterSource("clave", clave), (rs, n) -> {
             String claveRol = rs.getString("rol_sistema");
             Rol rol = Rol.deClaveBd(claveRol)
@@ -41,14 +44,19 @@ public class UsuarioDaoJdbc implements UsuarioDao {
                     rs.getString("password"),
                     rol,
                     rs.getLong("id_empleado"),
-                    rs.getString("nombre_empleado"));
-        }).stream().findFirst();
+                    rs.getString("nombre_empleado"), rs.getLong("version_sesion"));
+        });
+        if (encontrados.size() > 1) {
+            log.warn("Identificador ambiguo en cuentas con ids {}", encontrados.stream().map(Usuario::id).toList());
+            return Optional.empty();
+        }
+        return encontrados.stream().findFirst();
     }
 
     @Override
     public boolean existeUsername(String username) {
-        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE LOWER(username) = :u",
-                new MapSqlParameterSource("u", username.toLowerCase(Locale.ROOT)), Integer.class);
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE LOWER(TRIM(username)) = :u",
+                new MapSqlParameterSource("u", username.trim().toLowerCase(Locale.ROOT)), Integer.class);
         return total != null && total > 0;
     }
 
@@ -59,10 +67,10 @@ public class UsuarioDaoJdbc implements UsuarioDao {
                 INSERT INTO usuario (username, password, rol_sistema, correo_user, id_empleado)
                 VALUES (:username, :password, :rol, :correo, :empleado)
                 """, new MapSqlParameterSource()
-                .addValue("username", username)
+                .addValue("username", username.trim().toLowerCase(Locale.ROOT))
                 .addValue("password", passwordHash)
                 .addValue("rol", rol.claveBd())
-                .addValue("correo", correo)
+                .addValue("correo", correo.trim().toLowerCase(Locale.ROOT))
                 .addValue("empleado", idEmpleado), claves);
         return ClavesGeneradas.id(claves, "id_usuario");
     }

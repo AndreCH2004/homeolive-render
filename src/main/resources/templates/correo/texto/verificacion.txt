@@ -1,0 +1,11 @@
+Homeolive · Curenci
+
+Verifica tu correo
+
+Usa este código para verificar el correo de tu cuenta.
+
+Código: [[${codigo}]]
+El código vence en [[${minutos}]] minutos. No compartas este código.
+Si no solicitaste esta acción, ignora este mensaje.
+
+Homeolive · Equipo de Curenci · Mensaje automático

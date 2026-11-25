@@ -1,0 +1,15 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="campo" data-codigo="">
+  <label class="field" data-codigo-simple="">
+    <span>Código de seis dígitos</span>
+    <input type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code"
+           pattern="[0-9]{6}" maxlength="6" required="required"/>
+  </label>
+  <fieldset class="codigo-grupo" hidden="hidden" data-codigo-grupo="">
+    <legend>Código de seis dígitos</legend>
+    <div class="codigo-casillas">
+      <input th:each="n : ${#numbers.sequence(1, 6)}" type="text" inputmode="numeric"
+             pattern="[0-9]" maxlength="1" th:autocomplete="${n == 1 ? 'one-time-code' : 'off'}"
+             th:aria-label="|Dígito ${n} de 6|" disabled="disabled"/>
+    </div>
+  </fieldset>
+</div>

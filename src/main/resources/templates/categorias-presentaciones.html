@@ -68,6 +68,7 @@
                 </button>
                 <form th:action="@{'/categorias-presentaciones/categorias/' + ${c.id()} + '/eliminar'}" method="post"
                       th:attr="data-confirmar='¿Eliminar la categoría «' + ${c.nombre()} + '»? También se eliminarán sus presentaciones. Los pedidos ya registrados se conservan.'">
+        <input th:replace="~{fragments/csrf :: campo}"/>
                   <button type="submit" class="danger-icon" aria-label="Eliminar">
                     <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
                   </button>
@@ -118,6 +119,7 @@
                 </button>
                 <form th:action="@{'/categorias-presentaciones/presentaciones/' + ${p.id()} + '/eliminar'}" method="post"
                       th:attr="data-confirmar='¿Eliminar la presentación ' + ${p.etiqueta()} + ' de «' + ${p.categoria()} + '»? Los pedidos ya registrados se conservan.'">
+        <input th:replace="~{fragments/csrf :: campo}"/>
                   <button type="submit" class="danger-icon" aria-label="Eliminar">
                     <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
                   </button>
@@ -152,6 +154,7 @@
       </div>
       <form th:action="@{/categorias-presentaciones/categorias}" method="post"
             data-base="/categorias-presentaciones/categorias" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields one">
           <label class="field">
             <span>Nombre de la categoría</span>
@@ -181,6 +184,7 @@
       </div>
       <form th:action="@{/categorias-presentaciones/presentaciones}" method="post"
             data-base="/categorias-presentaciones/presentaciones" data-enviar="real">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
           <label class="field" data-solo-crear="" style="grid-column: 1 / -1;">
             <span>Categoría</span>

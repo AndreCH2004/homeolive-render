@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static com.homeolive.controlador.PeticionesConCsrf.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class LoginTest extends PruebaIntegracion {
@@ -79,13 +79,17 @@ class LoginTest extends PruebaIntegracion {
     void alCerrarSesionYaNoSePuedeEntrarALasVistas() throws Exception {
         MockHttpSession sesion = entrarComo(Rol.ADMINISTRADOR);
         mvc.perform(get("/admin-clientes").session(sesion)).andExpect(status().isOk());
-        mvc.perform(get("/logout").session(sesion)).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/logout").session(sesion)).andExpect(redirectedUrl("/inicio"));
+        mvc.perform(get("/admin-clientes").session(sesion)).andExpect(status().isOk());
+        mvc.perform(post("/logout").session(sesion)).andExpect(redirectedUrl("/login"));
         mvc.perform(get("/admin-clientes").session(sesion)).andExpect(redirectedUrl("/login"));
     }
 
     @Test
     void sinSesionTodoRedirigeAlLogin() throws Exception {
         mvc.perform(get("/inicio")).andExpect(redirectedUrl("/login"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/admin-clientes").param("nombre", "X")).andExpect(status().isSeeOther())
+                .andExpect(redirectedUrl("/login?expirada"));
         mvc.perform(post("/admin-clientes").param("nombre", "X")).andExpect(redirectedUrl("/login"));
         mvc.perform(get("/catalogo")).andExpect(redirectedUrl("/login"));
     }

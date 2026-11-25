@@ -9,7 +9,7 @@ import org.springframework.mock.web.MockHttpSession;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static com.homeolive.controlador.PeticionesConCsrf.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** CRUD del administrador sobre clientes y pedidos. */

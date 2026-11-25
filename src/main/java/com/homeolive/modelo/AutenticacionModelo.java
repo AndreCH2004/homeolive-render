@@ -58,6 +58,6 @@ public class AutenticacionModelo {
 
         intentos.limpiar(claveCuenta);
         Usuario u = encontrado.get();
-        return new UsuarioSesion(u.id(), u.idEmpleado(), u.nombreEmpleado(), u.username(), u.rol());
+        return new UsuarioSesion(u.id(), u.idEmpleado(), u.nombreEmpleado(), u.username(), u.rol(), u.versionSesion());
     }
 }

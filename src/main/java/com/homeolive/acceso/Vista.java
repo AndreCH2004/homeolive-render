@@ -5,6 +5,7 @@ import java.util.Optional;
 
 public enum Vista {
 
+    MI_CUENTA("/mi-cuenta", "Mi cuenta", "Mi cuenta", "Gestiona tu correo y contraseña", "users"),
     INICIO("/inicio", "Inicio", "Inicio",
             "Resumen general de la operación", "home"),
     REGISTRO_PEDIDOS("/registro-pedidos", "registro-pedidos", "Registro de pedidos",

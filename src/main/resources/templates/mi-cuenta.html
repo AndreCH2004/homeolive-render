@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(${vista}, ~{::section})}">
+<body>
+<section class="fields-grid">
+  <div class="flash flash-error" th:if="${error}" th:text="${error}" role="alert"></div>
+  <div class="success-banner" th:if="${exito}" th:text="${exito}" role="status"></div>
+
+  <article class="card form-card fields-grid">
+    <h2>Información personal</h2>
+    <dl>
+      <dt>Nombre</dt><dd th:text="${usuario.nombre()}"></dd>
+      <dt>Usuario</dt><dd th:text="${usuario.username()}"></dd>
+      <dt>Rol</dt><dd th:text="${rol.etiqueta()}"></dd>
+      <dt>Correo</dt><dd th:text="${cuenta.correo()}"></dd>
+      <dt>Estado del correo</dt>
+      <dd>
+        <span class="status estado-correo verificado" th:if="${cuenta.verificadoEn()}"
+              th:text="|Verificado · ${cuenta.verificadoEn()}|"></span>
+        <span class="status estado-correo" th:unless="${cuenta.verificadoEn()}"
+              th:text="${cuenta.verificacionPendiente() ? 'Verificación pendiente' : 'Sin verificar'}"></span>
+      </dd>
+    </dl>
+  </article>
+
+  <article class="card form-card fields-grid" th:unless="${cuenta.verificadoEn()}">
+    <h2>Verificar correo</h2>
+    <form class="fields-grid" method="post" th:action="@{/mi-cuenta/verificar/enviar}">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaVerificacion()}">Enviar código</button>
+    </form>
+    <form class="fields-grid" method="post" th:action="@{/mi-cuenta/verificar/confirmar}" th:if="${cuenta.verificacionPendiente()}" data-confirmar-codigo="">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <div th:replace="~{fragments/codigo :: campo}"></div>
+      <button type="submit" class="button button-primary">Verificar correo</button>
+    </form>
+  </article>
+
+  <article class="card form-card fields-grid">
+    <h2>Cambiar correo</h2>
+    <form class="fields-grid" method="post" th:action="@{/mi-cuenta/correo/enviar}">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <label class="field"><span>Contraseña actual</span>
+        <input type="password" name="actual" autocomplete="current-password" required="required"/>
+      </label>
+      <label class="field"><span>Nuevo correo</span>
+        <input type="email" name="correo" autocomplete="email" maxlength="200" required="required"/>
+      </label>
+      <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaCambio()}">Enviar código</button>
+    </form>
+    <form class="fields-grid" method="post" th:action="@{/mi-cuenta/correo/confirmar}" th:if="${cuenta.cambioPendiente()}" data-confirmar-codigo="">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <div th:replace="~{fragments/codigo :: campo}"></div>
+      <button type="submit" class="button button-primary">Confirmar nuevo correo</button>
+    </form>
+  </article>
+
+  <article class="card form-card fields-grid">
+    <h2>Cambiar contraseña</h2>
+    <form class="fields-grid" method="post" th:action="@{/mi-cuenta/clave}">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <label class="field"><span>Contraseña actual</span>
+        <input type="password" name="actual" autocomplete="current-password" required="required"/>
+      </label>
+      <div th:replace="~{fragments/clave :: campos}"></div>
+      <button type="submit" class="button button-primary">Cambiar contraseña</button>
+    </form>
+  </article>
+  <script th:src="@{/js/codigo.js}" defer="defer"></script>
+</section>
+</body>
+</html>

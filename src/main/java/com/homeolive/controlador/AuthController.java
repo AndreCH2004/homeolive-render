@@ -1,6 +1,7 @@
 package com.homeolive.controlador;
 
 import com.homeolive.acceso.CaptchaServicio;
+import com.homeolive.acceso.CsrfFiltro;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.modelo.AutenticacionModelo;
 import com.homeolive.modelo.ReglaNegocioException;
@@ -20,6 +21,7 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     static final String MENSAJE_CAPTCHA = "Confirma que no eres un robot e inténtalo de nuevo.";
+    public static final String MENSAJE_EXPIRADA = "Tu sesión expiró. Vuelve a intentarlo.";
 
     private final AutenticacionModelo autenticacion;
     private final CaptchaServicio captcha;
@@ -33,6 +35,9 @@ public class AuthController {
     public String login(HttpServletRequest request, Model model) {
         if (UsuarioSesion.de(request.getSession(false)) != null) {
             return "redirect:/inicio";
+        }
+        if (request.getParameter("expirada") != null) {
+            model.addAttribute("error", MENSAJE_EXPIRADA);
         }
         datosCaptcha(model);
         return "login";
@@ -58,7 +63,9 @@ public class AuthController {
             if (anterior != null) {
                 anterior.invalidate();
             }
-            request.getSession(true).setAttribute(UsuarioSesion.SESION, autenticado);
+            HttpSession nueva = request.getSession(true);
+            nueva.setAttribute(UsuarioSesion.SESION, autenticado);
+            CsrfFiltro.token(nueva);
             return "redirect:/inicio";
         } catch (ReglaNegocioException e) {
             // Solo se registra el usuario escrito y el motivo genérico; nunca la contraseña.
@@ -82,6 +89,11 @@ public class AuthController {
     }
 
     @GetMapping("/logout")
+    public String redirigirSalida(HttpServletRequest request) {
+        return UsuarioSesion.de(request.getSession(false)) == null ? "redirect:/login" : "redirect:/inicio";
+    }
+
+    @PostMapping("/logout")
     public String salir(HttpSession sesion) {
         sesion.invalidate();
         return "redirect:/login";

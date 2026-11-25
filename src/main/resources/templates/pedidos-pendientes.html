@@ -33,6 +33,7 @@
       </div>
 
       <form th:action="@{'/pedidos-pendientes/' + ${p.id()} + '/listo'}" method="post" data-prep-form="">
+        <input th:replace="~{fragments/csrf :: campo}"/>
         <button type="submit" class="button button-primary" disabled="disabled" data-prep-boton=""
                 title="Marca todos los ítems como preparados para continuar">
           <svg th:replace="~{fragments/iconos :: icono('check', 18)}"></svg>

@@ -71,7 +71,8 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .sidebar nav a span { overflow: hidden; text-overflow: ellipsis; }
 .sidebar nav a:hover, .sidebar nav a.nav-active { color: #fff; background: rgba(67,184,238,.17); }
 .sidebar nav a.nav-active { box-shadow: inset 3px 0 #43b8ee; }
-.logout-button { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); border-radius: 0; padding-top: 17px; }
+.logout-form { margin-top: auto; }
+.logout-button { border-top: 1px solid rgba(255,255,255,.1); border-radius: 0; padding-top: 17px; }
 .app-main { min-height: 100vh; margin-left: 252px; }
 .topbar { height: 94px; display: flex; align-items: center; padding: 0 38px; border-bottom: 1px solid #e2edf3; background: rgba(255,255,255,.88); backdrop-filter: blur(12px); }
 .topbar h1 { margin: 0 0 5px; color: var(--navy); font-size: 20px; letter-spacing: -.025em; }
@@ -269,3 +270,10 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
 .login-error { margin: 0 0 4px; }
 .login-captcha { margin: -6px 0 22px; overflow-x: auto; }
 .inline-form { display: contents; }
+/* Código de verificación y estado del correo */
+.codigo-grupo { border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+[data-codigo] [hidden] { display: none; }
+.codigo-casillas { display: grid; grid-template-columns: repeat(6, minmax(0, 2.5rem)); gap: .35rem; margin-top: .4rem; }
+.codigo-casillas input { width: 100%; min-width: 0; height: 2.5rem; text-align: center; border: 1px solid #658395; border-radius: .4rem; }
+.estado-correo { background: #eef5f9; color: #00304f; }
+.estado-correo.verificado { background: #e5f5ea; color: #245839; }

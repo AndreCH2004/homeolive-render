@@ -8,6 +8,7 @@
 
   <form id="form-pedido" th:action="@{/registro-pedidos}" method="post"
         th:attr="data-lineas=${lineasJson}" data-lineas="[]">
+        <input th:replace="~{fragments/csrf :: campo}"/>
     <div class="form-layout">
       <section class="card form-card">
         <div class="form-section-title">

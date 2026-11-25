@@ -28,12 +28,15 @@
 
   <section class="login-form-side">
     <form class="login-form" th:action="@{/login}" method="post">
+        <input th:replace="~{fragments/csrf :: campo}"/>
       <div class="mobile-login-logo">
         <img th:src="@{/img/curenci-logo.jpg}" alt=""/>
       </div>
       <span class="eyebrow">Plataforma Curenci</span>
       <h2>Bienvenido de nuevo</h2>
       <p class="form-lead">Ingresa tus datos para acceder a tu espacio de trabajo.</p>
+
+      <div class="success-banner" th:if="${exito}" th:text="${exito}" role="status"></div>
 
       <div class="flash flash-error login-error" th:if="${error}" role="alert">
         <svg th:replace="~{fragments/iconos :: icono('close', 18)}"></svg>
@@ -61,6 +64,7 @@
         Iniciar sesión
         <svg th:replace="~{fragments/iconos :: icono('chevron', 18)}"></svg>
       </button>
+      <a th:href="@{/recuperar-clave}">¿Olvidaste tu contraseña?</a>
       <p class="login-help">¿Necesitas ayuda? Contacta al administrador del sistema.</p>
     </form>
   </section>

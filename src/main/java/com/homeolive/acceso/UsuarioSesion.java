@@ -7,10 +7,18 @@ import java.io.Serializable;
 /**
  * Datos del usuario autenticado que se guardan en la sesión HTTP. No incluye la contraseña ni su hash.
  */
-public record UsuarioSesion(long idUsuario, long idEmpleado, String nombre, String username, Rol rol)
+public record UsuarioSesion(long idUsuario, long idEmpleado, String nombre, String username, Rol rol, long versionSesion)
         implements Serializable {
 
     public static final String SESION = "usuario";
+
+    public UsuarioSesion(long idUsuario, long idEmpleado, String nombre, String username, Rol rol) {
+        this(idUsuario, idEmpleado, nombre, username, rol, 0);
+    }
+
+    public UsuarioSesion conVersion(long version) {
+        return new UsuarioSesion(idUsuario, idEmpleado, nombre, username, rol, version);
+    }
 
     public String iniciales() {
         StringBuilder sb = new StringBuilder();

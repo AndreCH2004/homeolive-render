@@ -39,3 +39,27 @@ Con el script 03, provisiona las cuentas autorizadas siguiendo el Word. Configur
 3. Sin esas variables el captcha queda desactivado. Si defines solo una de las dos, la aplicación no arranca, para que no se quede sin captcha por error.
 
 Para probar en local, define las dos variables antes de arrancar (`$env:RECAPTCHA_SITE_KEY="..."` y `$env:RECAPTCHA_SECRET="..."` en PowerShell). Google ofrece claves de prueba que siempre aprueban, pero no sirven para producción.
+
+## Verificación de correo y recuperación de contraseña
+
+Para una base PostgreSQL existente, el propietario del esquema aplica manualmente
+`despliegue/sql/05-cuenta.psql` antes de arrancar esta versión. Los dos scripts de
+instalación limpia ya incluyen el esquema de cuenta. La migración aborta si encuentra
+correos o usuarios duplicados tras normalizar, o si el usuario de una cuenta coincide
+con el correo de otra. El error muestra los IDs para que se pueda revisar cada cuenta.
+Al aprovisionar cuentas manualmente, comprueba también las colisiones entre correos
+y nombres de usuario.
+
+En los perfiles `prod` y `postgres` define `BREVO_API_KEY`, `EMAIL_FROM` (remitente
+validado en Brevo) y `OTP_HMAC_SECRET` (secreto estable de al menos 32 bytes).
+`EMAIL_FROM_NAME` es opcional. Guarda las claves fuera del repositorio.
+En desarrollo sin Brevo, el envío está deshabilitado. PostgreSQL conserva
+`spring.sql.init.mode=never`; las pruebas automatizadas usan H2 y simulan Brevo.
+
+Cada cuenta existente comienza con su correo sin verificar y puede seguir iniciando
+sesión. Desde Mi cuenta se puede verificar el correo y cambiar las credenciales.
+La recuperación de contraseña requiere un correo previamente verificado.
+
+`despliegue/sql/05-cuenta-revertir.psql` es una reversión manual para usar después
+de retirar esta versión de la aplicación. Elimina los objetos agregados y su
+historial de verificación. Los correos y las contraseñas actuales se conservan.
