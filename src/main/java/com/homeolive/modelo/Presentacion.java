@@ -16,7 +16,7 @@ public record Presentacion(long id, long idCategoria, String categoria, int valo
     }
 
     public String precioTexto() {
-        return String.format(Locale.US, "S/ %.2f", precio);
+        return String.format(Locale.US, "S/. %.2f", precio);
     }
 
     public String codigo() {

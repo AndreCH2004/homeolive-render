@@ -1,0 +1,29 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="campos">
+  <div class="items-list" data-lista-items>
+    <div class="item-row" data-fila-catalogo="">
+      <span class="item-index">01</span>
+      <label class="field">
+        <span>Categoría</span>
+        <select data-campo="categoria" required="required"><option value="">Cargando…</option></select>
+      </label>
+      <label class="field">
+        <span>Producto</span>
+        <input name="producto" maxlength="100" placeholder="Ej. Calma Kids"
+               title="Escribe el nombre del producto. Si la categoría ya es el producto (Spirulina, Omega 3) puedes dejarlo vacío."/>
+      </label>
+      <label class="field">
+        <span>Presentación</span>
+        <select data-campo="presentacion" name="presentacion" required="required"><option value="">Selecciona categoría</option></select>
+      </label>
+      <label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" max="999" value="1" required="required"/></label>
+      <button type="button" class="remove-item" aria-label="Quitar producto 1" disabled="disabled">
+        <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
+      </button>
+    </div>
+  </div>
+
+  <button type="button" data-agregar-item class="button button-secondary agregar-producto" disabled="disabled">
+    <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>
+    Agregar producto
+  </button>
+</th:block>

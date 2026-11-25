@@ -5,7 +5,7 @@
   <div class="flash flash-error" th:if="${error}" th:text="${error}" role="alert"></div>
   <div class="success-banner" th:if="${exito}" th:text="${exito}" role="status"></div>
 
-  <article class="card form-card cuenta-card fields-grid">
+  <article class="card form-card cuenta-card fields-grid cuenta-perfil">
     <h2>Información personal</h2>
     <dl class="cuenta-datos">
       <dt>Nombre</dt><dd th:text="${usuario.nombre()}"></dd>
@@ -20,19 +20,18 @@
               th:text="${cuenta.verificacionPendiente() ? 'Verificación pendiente' : 'Sin verificar'}"></span>
       </dd>
     </dl>
-  </article>
-
-  <article class="card form-card cuenta-card fields-grid" th:unless="${cuenta.verificadoEn()}">
-    <h2>Verificar correo</h2>
-    <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/enviar}">
-      <input th:replace="~{fragments/csrf :: campo}"/>
-      <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaVerificacion()}" th:text="${cuenta.verificacionPendiente() ? 'Reenviar código' : 'Enviar código'}">Enviar código</button>
-    </form>
-    <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/confirmar}" th:if="${cuenta.verificacionPendiente()}" data-confirmar-codigo="">
-      <input th:replace="~{fragments/csrf :: campo}"/>
-      <div th:replace="~{fragments/codigo :: campo}"></div>
-      <button type="submit" class="button button-primary">Verificar código</button>
-    </form>
+    <section class="cuenta-verificacion fields-grid" th:unless="${cuenta.verificadoEn()}">
+      <h3>Verificar correo</h3>
+      <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/enviar}">
+        <input th:replace="~{fragments/csrf :: campo}"/>
+        <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaVerificacion()}" th:text="${cuenta.verificacionPendiente() ? 'Reenviar código' : 'Enviar código'}">Enviar código</button>
+      </form>
+      <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/confirmar}" th:if="${cuenta.verificacionPendiente()}" data-confirmar-codigo="">
+        <input th:replace="~{fragments/csrf :: campo}"/>
+        <div th:replace="~{fragments/codigo :: campo}"></div>
+        <button type="submit" class="button button-primary">Verificar código</button>
+      </form>
+    </section>
   </article>
 
   <article class="card form-card cuenta-card fields-grid">

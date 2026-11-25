@@ -6,7 +6,7 @@
 
   <th:block th:replace="~{fragments/componentes :: avisos}"></th:block>
 
-  <form id="form-pedido" th:action="@{/registro-pedidos}" method="post"
+  <form data-form-pedido th:action="@{/registro-pedidos}" method="post"
         th:attr="data-lineas=${lineasJson}" data-lineas="[]">
         <input th:replace="~{fragments/csrf :: campo}"/>
     <div class="form-layout">
@@ -52,35 +52,10 @@
       <section class="card form-card full">
         <div class="form-section-title items-heading">
           <span>03</span>
-          <div><h3>Ítems del pedido</h3><p>Categoría y presentación del catálogo; el producto lo escribes tú</p></div>
-          <button type="button" id="agregar-item" class="button button-secondary">
-            <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>
-            Agregar ítem
-          </button>
+          <div><h3>Productos del pedido</h3><p>Agrega una fila por cada producto o presentación.</p></div>
         </div>
 
-        <div class="items-list" id="lista-items">
-          <div class="item-row" data-fila-catalogo="">
-            <span class="item-index">01</span>
-            <label class="field">
-              <span>Categoría</span>
-              <select data-campo="categoria" required="required"><option value="">Cargando…</option></select>
-            </label>
-            <label class="field">
-              <span>Producto</span>
-              <input name="producto" maxlength="100" placeholder="Ej. Calma Kids"
-                     title="Escribe el nombre del producto. Si la categoría ya es el producto (Spirulina, Omega 3) puedes dejarlo vacío."/>
-            </label>
-            <label class="field">
-              <span>Presentación</span>
-              <select data-campo="presentacion" name="presentacion" required="required"><option value="">Selecciona categoría</option></select>
-            </label>
-            <label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" max="999" value="1" required="required"/></label>
-            <button type="button" class="remove-item" aria-label="Eliminar ítem" disabled="disabled">
-              <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
-            </button>
-          </div>
-        </div>
+        <th:block th:replace="~{fragments/productos-pedido :: campos}"></th:block>
 
         <label class="check-field pay-check">
           <input type="checkbox" name="pago" value="true" required="required" th:checked="${pagoMarcado}"/>
@@ -88,7 +63,7 @@
         </label>
 
         <div class="form-actions">
-          <span id="contador-items">1 ítem en el pedido</span>
+          <span data-contador-items role="status">1 producto en el pedido</span>
           <button type="submit" class="button button-primary">
             Registrar pedido
             <svg th:replace="~{fragments/iconos :: icono('chevron', 18)}"></svg>

@@ -110,7 +110,7 @@
             <td><strong class="linkish" th:text="${p.codigo()}">PRE-001</strong></td>
             <td th:text="${p.categoria()}">Flores de Bach</td>
             <td><strong th:text="${p.etiqueta()}">30 ml</strong></td>
-            <td th:text="${p.precioTexto()}">S/ 42.00</td>
+            <td th:text="${p.precioTexto()}">S/. 42.00</td>
             <td>
               <div class="row-actions">
                 <button type="button" aria-label="Editar"
@@ -207,7 +207,7 @@
             </select>
           </label>
           <label class="field" style="grid-column: 1 / -1;">
-            <span>Precio unitario (S/)</span>
+            <span>Precio unitario (S/.)</span>
             <input name="precio" type="number" min="0.01" max="99999.99" step="0.01" required="required" placeholder="Ej. 42.00"/>
             <small>Si la presentación ya tiene pedidos, solo se puede cambiar el precio.</small>
           </label>

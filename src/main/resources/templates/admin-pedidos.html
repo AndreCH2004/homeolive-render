@@ -55,16 +55,16 @@
     </div>
   </section>
 
-  <!-- Crear pedido (con un ítem del catálogo) -->
+  <!-- Crear pedido -->
   <div class="modal-backdrop" id="modal-pedido-crear" hidden="hidden">
-    <div class="modal-panel">
+    <div class="modal-panel modal-panel-pedido">
       <div class="modal-heading">
         <div><h2>Crear nuevo pedido</h2><p>Nace «en preparación», igual que al registrarlo el vendedor.</p></div>
         <button type="button" class="icon-button" aria-label="Cerrar" data-modal-cerrar="">
           <svg th:replace="~{fragments/iconos :: icono('close', 18)}"></svg>
         </button>
       </div>
-      <form th:action="@{/admin-pedidos}" method="post" data-base="/admin-pedidos" data-enviar="real">
+      <form th:action="@{/admin-pedidos}" method="post" data-base="/admin-pedidos" data-enviar="real" data-form-pedido>
         <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
           <label class="field">
@@ -79,13 +79,12 @@
             <span>Tipo de envío</span>
             <select name="envio"><option>Motorizado</option><option>Olva</option><option>Shalom</option></select>
           </label>
-          <label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" max="999" value="1" required="required"/></label>
-          <div class="modal-fields" data-fila-catalogo="" style="grid-column: 1 / -1; grid-template-columns: 1fr 1fr 1fr;">
-            <label class="field"><span>Categoría</span><select data-campo="categoria" required="required"><option value="">Cargando…</option></select></label>
-            <label class="field"><span>Producto</span><input name="producto" maxlength="100" placeholder="Ej. Calma Kids"/></label>
-            <label class="field"><span>Presentación</span><select data-campo="presentacion" name="presentacion" required="required"><option value="">Selecciona categoría</option></select></label>
-          </div>
         </div>
+        <section class="admin-pedido-productos" aria-labelledby="admin-productos-titulo">
+          <h3 id="admin-productos-titulo">Productos del pedido</h3>
+          <th:block th:replace="~{fragments/productos-pedido :: campos}"></th:block>
+          <p class="admin-pedido-contador" data-contador-items role="status">1 producto en el pedido</p>
+        </section>
         <div class="modal-actions">
           <button type="button" class="button button-ghost" data-modal-cerrar="">Cancelar</button>
           <button type="submit" class="button button-primary">Crear pedido</button>

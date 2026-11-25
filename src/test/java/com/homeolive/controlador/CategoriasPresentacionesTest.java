@@ -40,7 +40,7 @@ class CategoriasPresentacionesTest extends PruebaIntegracion {
                 .andExpect(content().string(containsString("Flores de Bach")))
                 .andExpect(content().string(containsString("Nueva presentación")))
                 .andExpect(content().string(containsString("30 ml")))
-                .andExpect(content().string(containsString("S/ 42.00")));
+                .andExpect(content().string(containsString("S/. 42.00")));
         assertThat(categorias.listar("zzz")).isEmpty();
     }
 

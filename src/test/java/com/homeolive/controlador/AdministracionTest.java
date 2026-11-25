@@ -64,7 +64,7 @@ class AdministracionTest extends PruebaIntegracion {
     }
 
     @Test
-    void creaUnPedidoParaUnClienteConUnItemDelCatalogo() throws Exception {
+    void creaUnPedidoParaUnClienteConProductosDeDistintasCategorias() throws Exception {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
         Cliente maria = porDni("72541863");
         int antes = pedidos.listarPorCliente(maria.id()).size();
@@ -72,14 +72,16 @@ class AdministracionTest extends PruebaIntegracion {
         mvc.perform(post("/admin-pedidos").session(admin).param("cliente", String.valueOf(maria.id()))
                         .param("ubicacion", "Lima").param("envio", "Motorizado")
                         .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                        .param("producto", "Ansiedad").param("cantidad", "3"))
+                        .param("producto", "Ansiedad").param("cantidad", "3")
+                        .param("presentacion", String.valueOf(idPresentacion("Spirulina", "45 gr")))
+                        .param("producto", "").param("cantidad", "1"))
                 .andExpect(flash().attribute("mensaje", containsString("creado")));
 
         Pedido nuevo = pedidos.listarPorCliente(maria.id()).get(0);
         assertThat(pedidos.listarPorCliente(maria.id())).hasSize(antes + 1);
         assertThat(nuevo.estado()).isEqualTo(EstadoPedido.EN_PREPARACION);
-        assertThat(nuevo.monto()).isEqualByComparingTo("126.00");
-        assertThat(nuevo.items().get(0).producto()).isEqualTo("Ansiedad");
+        assertThat(nuevo.monto()).isEqualByComparingTo("162.00");
+        assertThat(nuevo.items()).extracting(i -> i.producto()).containsExactly("Ansiedad", "Spirulina");
     }
 
     @Test
