@@ -15,14 +15,14 @@
     </div>
     <div class="table-wrap">
       <table id="tabla-productos">
-        <thead><tr><th>Producto</th><th>Categoría</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Producto</th><th>Categoría</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
         <tbody>
         <tr th:each="p : ${productos}">
           <td><strong th:text="${p.nombre()}"></strong></td>
           <td th:text="${p.categoria() ?: 'Sin asignar'}"></td>
           <td><span class="count-pill" th:classappend="${p.activo()} ? 'count-pill-on' : 'count-pill-off'"
                     th:text="${p.activo()} ? 'Activo' : 'Inactivo'"></span></td>
-          <td>
+          <td class="columna-acciones">
             <div class="row-actions">
               <a class="button button-secondary" th:href="@{/admin-productos(producto=${p.id()})}">Gestionar</a>
               <form method="post" th:action="@{/admin-productos/{id}/estado(id=${p.id()})}">
@@ -33,7 +33,9 @@
             </div>
           </td>
         </tr>
-        <tr th:if="${#lists.isEmpty(productos)}"><td colspan="4" class="empty-cell">No hay productos registrados.</td></tr>
+        <th:block th:if="${#lists.isEmpty(productos)}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(4, 'No hay productos registrados.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>
@@ -62,8 +64,8 @@
   </div>
 
   <section class="card" th:if="${seleccionado != null}">
-    <div class="table-toolbar"><h2 th:text="${seleccionado.nombre()}"></h2></div>
-    <form method="post" th:action="@{/admin-productos/{id}/editar(id=${seleccionado.id()})}">
+    <div class="section-heading"><h2 th:text="${seleccionado.nombre()}"></h2></div>
+    <form class="formulario-seccion" method="post" th:action="@{/admin-productos/{id}/editar(id=${seleccionado.id()})}">
       <input th:replace="~{fragments/csrf :: campo}"/>
       <div class="modal-fields">
         <label class="field"><span>Nombre</span><input name="nombre" required maxlength="100" th:value="${seleccionado.nombre()}"/></label>
@@ -73,24 +75,24 @@
                   th:selected="${c.id() == seleccionado.idCategoria()}"></option>
         </select></label>
       </div>
-      <div class="modal-actions"><button class="button button-primary" type="submit">Guardar producto</button></div>
+      <div class="form-actions"><button class="button button-primary" type="submit">Guardar producto</button></div>
     </form>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Presentación</th><th>Precio</th><th>Estado</th><th>Stock</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Presentación</th><th class="columna-numero">Precio</th><th>Estado</th><th class="columna-numero">Stock</th><th class="columna-acciones">Acciones</th></tr></thead>
         <tbody>
         <th:block th:each="c : ${combinaciones}">
           <tr>
             <td th:text="${c.etiqueta()}"></td>
-            <td th:text="|S/ ${c.precio()}|"></td>
+            <td class="columna-numero" th:text="|S/ ${c.precio()}|"></td>
             <td><span class="count-pill" th:classappend="${c.activa() and c.habilitable()} ? 'count-pill-on' : 'count-pill-off'"
                       th:text="${c.activa() and c.habilitable()} ? 'Habilitada' : 'Deshabilitada'"></span></td>
-            <td>
+            <td class="columna-numero">
               <strong th:text="${c.stock() ?: 'Sin seguimiento'}"></strong>
               <span class="status status-en-preparacion" th:if="${c.stockBajo()}">Stock bajo</span>
               <small class="subcell" th:if="${c.stockMinimo() != null}" th:text="|Mínimo ${c.stockMinimo()}|"></small>
             </td>
-            <td>
+            <td class="columna-acciones">
               <div class="row-actions">
                 <form method="post" th:if="${c.activa() or c.habilitable()}"
                       th:action="@{/admin-productos/{id}/combinaciones(id=${seleccionado.id()})}">
@@ -137,24 +139,28 @@
             </td>
           </tr>
         </th:block>
-        <tr th:if="${#lists.isEmpty(combinaciones)}"><td colspan="5" class="empty-cell">No hay presentaciones disponibles.</td></tr>
+        <th:block th:if="${#lists.isEmpty(combinaciones)}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(5, 'No hay presentaciones disponibles.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>
   </section>
 
   <section class="card" th:if="${combinacionHistorial != null}">
-    <div class="table-toolbar"><h2 th:text="|Movimientos · ${combinacionHistorial.etiqueta()}|"></h2></div>
+    <div class="section-heading"><h2 th:text="|Movimientos · ${combinacionHistorial.etiqueta()}|"></h2></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Saldo</th><th>Motivo</th><th>Pedido</th><th>Usuario</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th class="columna-numero">Cantidad</th><th class="columna-numero">Saldo</th><th>Motivo</th><th>Pedido</th><th>Usuario</th></tr></thead>
         <tbody>
         <tr th:each="m : ${movimientos}">
           <td th:text="${#temporals.format(m.creadoEn(), 'dd/MM/yyyy HH:mm:ss')}"></td><td th:text="${m.tipo()}"></td>
-          <td th:text="${m.cantidad()}"></td><td th:text="${m.stockResultante()}"></td>
+          <td class="columna-numero" th:text="${m.cantidad()}"></td><td class="columna-numero" th:text="${m.stockResultante()}"></td>
           <td th:text="${m.motivo() ?: '—'}"></td><td th:text="${m.idPedido() ?: '—'}"></td><td th:text="${m.idUsuario() ?: '—'}"></td>
         </tr>
-        <tr th:if="${#lists.isEmpty(movimientos)}"><td colspan="7" class="empty-cell">No hay movimientos registrados.</td></tr>
+        <th:block th:if="${#lists.isEmpty(movimientos)}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(7, 'No hay movimientos registrados.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>
@@ -167,12 +173,12 @@
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Insumo</th><th>Unidad</th><th>Stock</th><th>Mínimo</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Insumo</th><th>Unidad</th><th class="columna-numero">Stock</th><th class="columna-numero">Mínimo</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
         <tbody>
         <th:block th:each="i : ${insumos}">
           <tr>
             <td><strong th:text="${i.nombre()}"></strong></td><td th:text="${i.unidad()}"></td>
-            <td th:text="${i.stock()}"></td><td th:text="${i.stockMinimo() ?: '—'}"></td>
+            <td class="columna-numero" th:text="${i.stock()}"></td><td class="columna-numero" th:text="${i.stockMinimo() ?: '—'}"></td>
             <td><span class="count-pill" th:classappend="${i.activo()} ? 'count-pill-on' : 'count-pill-off'"
                       th:text="${i.activo()} ? 'Activo' : 'Inactivo'"></span></td>
             <td>
@@ -207,7 +213,9 @@
             </td>
           </tr>
         </th:block>
-        <tr th:if="${#lists.isEmpty(insumos)}"><td colspan="6" class="empty-cell">No hay insumos registrados.</td></tr>
+        <th:block th:if="${#lists.isEmpty(insumos)}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(6, 'No hay insumos registrados.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>

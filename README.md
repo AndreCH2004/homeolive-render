@@ -24,6 +24,7 @@ Ejecuta las migraciones pendientes en este orden con el propietario del esquema 
 psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/05-cuenta.psql
 psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/06-empleados-usuarios.psql
 psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/07-catalogo-inventario.psql
+psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/08-secuencias-pedido.psql
 ```
 
 La instalación limpia ya incluye esos cambios. Las cuentas y los empleados

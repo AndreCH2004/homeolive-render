@@ -2,7 +2,6 @@ package com.homeolive.controlador;
 
 import com.homeolive.acceso.Vista;
 import com.homeolive.modelo.OpcionMes;
-import com.homeolive.modelo.Pedido;
 import com.homeolive.modelo.PedidoModelo;
 import com.homeolive.modelo.PeriodoReporte;
 import org.springframework.stereotype.Controller;
@@ -10,7 +9,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -34,25 +32,38 @@ public class ResumenController {
 
     @GetMapping("/resumen-ventas")
     public String resumenVentas(@RequestParam(name = "mes", required = false) Integer mes,
-                                @RequestParam(name = "anio", required = false) Integer anio, Model model) {
+                                @RequestParam(name = "anio", required = false) Integer anio,
+                                @RequestParam(defaultValue = "") String q,
+                                @RequestParam(defaultValue = "1") long pagina, Model model) {
         YearMonth periodo = periodoElegido(mes, anio);
-        List<Pedido> delPeriodo = pedidos.listarPorPeriodo(periodo.atDay(1), periodo.atEndOfMonth());
-        BigDecimal total = delPeriodo.stream().map(Pedido::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var totales = pedidos.totalesPeriodo(periodo.atDay(1), periodo.atEndOfMonth());
         model.addAttribute("vista", Vista.RESUMEN_VENTAS);
-        model.addAttribute("pedidos", delPeriodo);
-        model.addAttribute("totalTexto", String.format(Locale.US, "S/ %.2f", total));
+        agregarPagina(model, periodo, q, pagina);
+        model.addAttribute("cantidadPeriodo", totales.cantidad());
+        model.addAttribute("totalTexto", String.format(Locale.US, "S/ %.2f", totales.monto()));
+
         agregarSelectorPeriodo(model, periodo);
         return "resumen-ventas";
     }
 
     @GetMapping("/resumen-pedidos")
     public String resumenPedidos(@RequestParam(name = "mes", required = false) Integer mes,
-                                 @RequestParam(name = "anio", required = false) Integer anio, Model model) {
+                                 @RequestParam(name = "anio", required = false) Integer anio,
+                                 @RequestParam(defaultValue = "") String q,
+                                 @RequestParam(defaultValue = "1") long pagina, Model model) {
         YearMonth periodo = periodoElegido(mes, anio);
         model.addAttribute("vista", Vista.RESUMEN_PEDIDOS);
-        model.addAttribute("pedidos", pedidos.listarPorPeriodo(periodo.atDay(1), periodo.atEndOfMonth()));
+        agregarPagina(model, periodo, q, pagina);
         agregarSelectorPeriodo(model, periodo);
         return "resumen-pedidos";
+    }
+
+    private void agregarPagina(Model model, YearMonth periodo, String q, long pagina) {
+        String filtro = q.strip();
+        var resultado = pedidos.paginarPorPeriodo(periodo.atDay(1), periodo.atEndOfMonth(), filtro, pagina);
+        model.addAttribute("filtro", filtro);
+        model.addAttribute("pagina", resultado);
+        model.addAttribute("pedidos", resultado.filas());
     }
 
     /** Mes y año pedidos; si faltan o no son válidos, el mes actual. Los años válidos son los del desplegable. */

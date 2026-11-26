@@ -63,7 +63,5 @@ public class RegistroPedidoController {
 
     private void prepararFormulario(Model model) {
         model.addAttribute("vista", Vista.REGISTRO_PEDIDOS);
-        model.addAttribute("numeroPedido", pedidos.siguienteCodigoPedido());
-        model.addAttribute("numeroVenta", pedidos.siguienteCodigoVenta());
     }
 }

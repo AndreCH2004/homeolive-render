@@ -23,9 +23,14 @@ public class AdminClienteController {
     }
 
     @GetMapping("/admin-clientes")
-    public String listar(Model model) {
+    public String listar(@RequestParam(defaultValue = "") String q,
+                         @RequestParam(defaultValue = "1") long pagina, Model model) {
         model.addAttribute("vista", Vista.ADMIN_CLIENTES);
-        model.addAttribute("clientes", clientes.listar());
+        String filtro = q.strip();
+        var resultado = clientes.paginar(filtro, pagina);
+        model.addAttribute("filtro", filtro);
+        model.addAttribute("pagina", resultado);
+        model.addAttribute("clientes", resultado.filas());
         return "admin-clientes";
     }
 

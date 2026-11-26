@@ -27,6 +27,10 @@ public class ClienteModelo {
         return clientes.listar();
     }
 
+    public Pagina<Cliente> paginar(String filtro, long pagina) {
+        return clientes.paginar(filtro, pagina);
+    }
+
     public Cliente obtener(long id) {
         return clientes.buscarPorId(id)
                 .orElseThrow(() -> new ReglaNegocioException("El cliente solicitado no existe."));

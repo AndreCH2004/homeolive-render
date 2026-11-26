@@ -63,7 +63,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-          <tr><th>Pedido</th><th>Cliente</th><th>Courier</th><th>ID pedido courier</th><th>Ítems</th><th>Acción</th></tr>
+          <tr><th>Pedido</th><th>Cliente</th><th>Courier</th><th>ID pedido courier</th><th>Ítems</th><th class="columna-acciones">Acción</th></tr>
           </thead>
           <tbody>
           <tr th:each="p : ${porConfirmar}">
@@ -72,7 +72,7 @@
             <td><span class="courier-label" th:text="${p.envio().etiqueta()}">Shalom</span></td>
             <td><code th:text="${p.idCourier()}">SHA-9384512</code></td>
             <td><div th:replace="~{fragments/componentes :: items(${p.items()})}"></div></td>
-            <td>
+            <td class="columna-acciones">
               <button type="button" class="button button-secondary"
                       th:attr="data-modal-abrir='modal-entrega-courier',data-id=${p.id()},data-descripcion=|${p.codigo()} · ${p.cliente().nombre()} · ${p.idCourier()}|">
                 <svg th:replace="~{fragments/iconos :: icono('check', 18)}"></svg>
@@ -80,9 +80,9 @@
               </button>
             </td>
           </tr>
-          <tr th:if="${porConfirmar.isEmpty()}">
-            <td class="empty-cell" colspan="6">No hay registros para mostrar.</td>
-          </tr>
+          <th:block th:if="${porConfirmar.isEmpty()}">
+            <tr th:replace="~{fragments/componentes :: filaVacia(6, 'No hay registros para mostrar.')}"></tr>
+          </th:block>
           </tbody>
         </table>
       </div>

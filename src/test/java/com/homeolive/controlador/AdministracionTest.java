@@ -93,13 +93,13 @@ class AdministracionTest extends PruebaIntegracion {
                 .filter(x -> x.envio().esCourier()).findFirst().orElseThrow();
 
         mvc.perform(post("/admin-pedidos/" + p.id() + "/editar").session(admin)
-                        .param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
+                        .param("version", String.valueOf(p.version())).param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
                         .param("envio", p.envio().etiqueta()).param("estado", "POR_CONFIRMAR"))
                 .andExpect(flash().attribute("error", containsString("id_pedido_courier")));
         assertThat(pedidos.obtener(p.id()).estado()).isEqualTo(EstadoPedido.LISTO_PARA_ENVIO);
 
         mvc.perform(post("/admin-pedidos/" + p.id() + "/editar").session(admin)
-                        .param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
+                        .param("version", String.valueOf(p.version())).param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
                         .param("envio", p.envio().etiqueta()).param("estado", "POR_CONFIRMAR").param("idCourier", "ADM-1"))
                 .andExpect(flash().attribute("mensaje", containsString("actualizado")));
         Pedido editado = pedidos.obtener(p.id());
@@ -108,16 +108,33 @@ class AdministracionTest extends PruebaIntegracion {
 
         // volver a «listo para envío» limpia el id del courier
         mvc.perform(post("/admin-pedidos/" + p.id() + "/editar").session(admin)
-                .param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
+                .param("version", String.valueOf(editado.version())).param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
                 .param("envio", p.envio().etiqueta()).param("estado", "LISTO_PARA_ENVIO"));
         assertThat(pedidos.obtener(p.id()).idCourier()).isNull();
     }
 
     @Test
-    void noPermiteMotorizadoEnProvinciaAlEditar() throws Exception {
-        Pedido p = pedidos.listar().get(0);
+    void rechazaUnFormularioQueSeAbrioAntesDeOtroCambio() throws Exception {
+        Pedido p = pedidos.listarPorEstado(EstadoPedido.EN_PREPARACION).get(0);
+        mvc.perform(post("/pedidos-pendientes/" + p.id() + "/listo").session(entrarComo(Rol.QUIMICO_FARMACEUTICO)))
+                .andExpect(redirectedUrl("/pedidos-pendientes"));
         mvc.perform(post("/admin-pedidos/" + p.id() + "/editar").session(entrarComo(Rol.ADMINISTRADOR))
-                        .param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", "Provincia")
+                        .param("version", String.valueOf(p.version()))
+                        .param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", p.ubicacion())
+                        .param("envio", p.envio().etiqueta()).param("estado", p.estado().name()))
+                .andExpect(flash().attribute("error",
+                        "El pedido cambió mientras lo editabas. Actualiza la pantalla e inténtalo nuevamente."));
+        mvc.perform(post("/admin-pedidos/" + p.id() + "/eliminar").session(entrarComo(Rol.ADMINISTRADOR))
+                        .param("version", String.valueOf(p.version())))
+                .andExpect(flash().attribute("error", containsString("cambió antes de eliminarlo")));
+        assertThat(pedidos.obtener(p.id()).estado()).isEqualTo(EstadoPedido.LISTO_PARA_ENVIO);
+    }
+
+    @Test
+    void noPermiteMotorizadoEnProvinciaAlEditar() throws Exception {
+        Pedido p = pedidos.paginar("", 1).filas().get(0);
+        mvc.perform(post("/admin-pedidos/" + p.id() + "/editar").session(entrarComo(Rol.ADMINISTRADOR))
+                        .param("version", String.valueOf(p.version())).param("cliente", String.valueOf(p.cliente().id())).param("ubicacion", "Provincia")
                         .param("envio", "Motorizado").param("estado", p.estado().name()))
                 .andExpect(flash().attribute("error", containsString("provincia")));
         assertThat(pedidos.obtener(p.id()).envio()).isEqualTo(p.envio());
@@ -125,8 +142,9 @@ class AdministracionTest extends PruebaIntegracion {
 
     @Test
     void eliminaUnPedidoConSusItems() throws Exception {
-        Pedido p = pedidos.listar().get(0);
-        mvc.perform(post("/admin-pedidos/" + p.id() + "/eliminar").session(entrarComo(Rol.ADMINISTRADOR)))
+        Pedido p = pedidos.paginar("", 1).filas().get(0);
+        mvc.perform(post("/admin-pedidos/" + p.id() + "/eliminar").session(entrarComo(Rol.ADMINISTRADOR))
+                        .param("version", String.valueOf(p.version())))
                 .andExpect(flash().attribute("mensaje", containsString("eliminado")));
         assertThat(pedidos.buscar(p.id())).isEmpty();
     }

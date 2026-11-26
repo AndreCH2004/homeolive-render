@@ -76,7 +76,7 @@ class CategoriasPresentacionesTest extends PruebaIntegracion {
     void eliminarUnaCategoriaEsLogicaNoSeOfreceMasPeroLosPedidosAntiguosLaConservan() throws Exception {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
         long id = idCategoria("Spirulina");
-        assertThat(pedidos.listar().stream().flatMap(p -> p.items().stream()).anyMatch(i -> i.categoria().equals("Spirulina"))).isTrue();
+        assertThat(pedidos.paginar("", 1).filas().stream().flatMap(p -> p.items().stream()).anyMatch(i -> i.categoria().equals("Spirulina"))).isTrue();
 
         mvc.perform(post(RUTA + "/categorias/" + id + "/eliminar").session(admin))
                 .andExpect(flash().attribute("mensaje", containsString("eliminada")));
@@ -86,7 +86,7 @@ class CategoriasPresentacionesTest extends PruebaIntegracion {
         mvc.perform(get(RUTA).session(admin))
                 .andExpect(content().string(not(containsString("CAT-" + String.format("%03d", id)))));
         // el historial sigue mostrando la categoría
-        assertThat(pedidos.listar().stream().flatMap(p -> p.items().stream()).anyMatch(i -> i.categoria().equals("Spirulina"))).isTrue();
+        assertThat(pedidos.paginar("", 1).filas().stream().flatMap(p -> p.items().stream()).anyMatch(i -> i.categoria().equals("Spirulina"))).isTrue();
     }
 
     @Test
@@ -134,7 +134,7 @@ class CategoriasPresentacionesTest extends PruebaIntegracion {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
         Presentacion p = presentaciones.listar().stream()
                 .filter(x -> x.categoria().equals("Flores de Bach") && x.etiqueta().equals("30 ml")).findFirst().orElseThrow();
-        Pedido antiguo = pedidos.listar().stream()
+        Pedido antiguo = pedidos.paginar("", 1).filas().stream()
                 .filter(x -> x.items().stream().anyMatch(i -> i.categoria().equals("Flores de Bach"))).findFirst().orElseThrow();
         var precioAntes = antiguo.items().stream().filter(i -> i.categoria().equals("Flores de Bach")).findFirst().orElseThrow().precioUnitario();
 

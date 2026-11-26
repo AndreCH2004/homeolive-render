@@ -29,6 +29,11 @@ class LoginTest extends PruebaIntegracion {
     void laPantallaDeLoginPideUsuarioYContrasenaSinElegirRol() throws Exception {
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Referrer-Policy", "same-origin"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+                .andExpect(header().doesNotExist("Strict-Transport-Security"))
                 .andExpect(content().string(containsString("name=\"usuario\"")))
                 .andExpect(content().string(containsString("name=\"clave\"")))
                 .andExpect(content().string(not(containsString("name=\"rol\""))))

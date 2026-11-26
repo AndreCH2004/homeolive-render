@@ -10,17 +10,17 @@
     <article class="card summary-card">
       <div class="summary-icon tone-blue"><svg th:replace="~{fragments/iconos :: icono('tag', 20)}"></svg></div>
       <div><span>Categorías vigentes</span><strong th:text="${totalCategorias}">4</strong></div>
-      <i class="summary-mark" style="background:#43b8ee"></i>
+      <i class="summary-mark summary-mark-azul"></i>
     </article>
     <article class="card summary-card">
       <div class="summary-icon tone-green"><svg th:replace="~{fragments/iconos :: icono('clipboard', 20)}"></svg></div>
       <div><span>Presentaciones vigentes</span><strong th:text="${#lists.size(presentaciones)}">6</strong></div>
-      <i class="summary-mark" style="background:#2fa36b"></i>
+      <i class="summary-mark summary-mark-verde"></i>
     </article>
     <article class="card summary-card">
       <div class="summary-icon tone-violet"><svg th:replace="~{fragments/iconos :: icono('box', 20)}"></svg></div>
       <div><span>Productos registrados</span><strong th:text="${totalProductos}">9</strong></div>
-      <i class="summary-mark" style="background:#7759c7"></i>
+      <i class="summary-mark summary-mark-violeta"></i>
     </article>
   </div>
 
@@ -38,7 +38,7 @@
     <div class="table-wrap">
       <table id="tabla-categorias">
         <thead>
-          <tr><th>Código</th><th>Nombre de la categoría</th><th>Presentaciones</th><th>Productos registrados</th><th>Acciones</th></tr>
+          <tr><th>Código</th><th>Nombre de la categoría</th><th class="columna-numero">Presentaciones</th><th class="columna-numero">Productos registrados</th><th class="columna-acciones">Acciones</th></tr>
         </thead>
         <tbody>
           <tr th:each="c : ${categorias}">
@@ -52,15 +52,15 @@
                 </div>
               </div>
             </td>
-            <td>
+            <td class="columna-numero">
               <span class="count-pill" th:classappend="${c.presentaciones() > 0} ? 'count-pill-on' : 'count-pill-off'"
                     th:text="${c.presentaciones() == 1 ? '1 presentación' : c.presentaciones() + ' presentaciones'}">2 presentaciones</span>
             </td>
-            <td>
+            <td class="columna-numero">
               <span class="count-pill" th:classappend="${c.tieneProductos()} ? 'count-pill-on' : 'count-pill-off'"
                     th:text="${c.productos() == 1 ? '1 producto' : c.productos() + ' productos'}">2 productos</span>
             </td>
-            <td>
+            <td class="columna-acciones">
               <div class="row-actions">
                 <button type="button" aria-label="Editar"
                         th:attr="data-modal-abrir='modal-categoria',data-titulo='Editar categoría',data-boton='Guardar cambios',data-id=${c.id()},data-nombre=${c.nombre()}">
@@ -76,9 +76,9 @@
               </div>
             </td>
           </tr>
-          <tr th:if="${#lists.isEmpty(categorias)}">
-            <td colspan="5" class="empty-cell">No se encontraron categorías con ese criterio de búsqueda.</td>
-          </tr>
+          <th:block th:if="${#lists.isEmpty(categorias)}">
+            <tr th:replace="~{fragments/componentes :: filaVacia(5, 'No se encontraron categorías con ese criterio de búsqueda.')}"></tr>
+          </th:block>
         </tbody>
       </table>
     </div>
@@ -103,15 +103,15 @@
     <div class="table-wrap">
       <table id="tabla-presentaciones">
         <thead>
-          <tr><th>Código</th><th>Categoría</th><th>Presentación</th><th>Precio unitario</th><th>Acciones</th></tr>
+          <tr><th>Código</th><th>Categoría</th><th>Presentación</th><th class="columna-numero">Precio unitario</th><th class="columna-acciones">Acciones</th></tr>
         </thead>
         <tbody>
           <tr th:each="p : ${presentaciones}">
             <td><strong class="linkish" th:text="${p.codigo()}">PRE-001</strong></td>
             <td th:text="${p.categoria()}">Flores de Bach</td>
             <td><strong th:text="${p.etiqueta()}">30 ml</strong></td>
-            <td th:text="${p.precioTexto()}">S/. 42.00</td>
-            <td>
+            <td class="columna-numero" th:text="${p.precioTexto()}">S/. 42.00</td>
+            <td class="columna-acciones">
               <div class="row-actions">
                 <button type="button" aria-label="Editar"
                         th:attr="data-modal-abrir='modal-presentacion',data-titulo='Editar presentación',data-boton='Guardar cambios',data-id=${p.id()},data-categoria=${p.idCategoria()},data-categoria-texto=${p.categoria()},data-valor=${p.valor()},data-unidad=${p.unidad()},data-precio=${p.precio()}">
@@ -127,9 +127,9 @@
               </div>
             </td>
           </tr>
-          <tr th:if="${#lists.isEmpty(presentaciones)}">
-            <td colspan="5" class="empty-cell">Aún no hay presentaciones. Crea la primera con «Nueva presentación».</td>
-          </tr>
+          <th:block th:if="${#lists.isEmpty(presentaciones)}">
+            <tr th:replace="~{fragments/componentes :: filaVacia(5, 'Aún no hay presentaciones. Crea la primera con «Nueva presentación».')}"></tr>
+          </th:block>
         </tbody>
       </table>
     </div>
@@ -186,13 +186,13 @@
             data-base="/categorias-presentaciones/presentaciones" data-enviar="real">
         <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
-          <label class="field" data-solo-crear="" style="grid-column: 1 / -1;">
+          <label class="field campo-completo" data-solo-crear="">
             <span>Categoría</span>
             <select name="categoria" required="required">
               <option th:each="c : ${categoriasActivas}" th:value="${c.id()}" th:text="${c.nombre()}">Flores de Bach</option>
             </select>
           </label>
-          <p class="field" data-solo-editar="" style="grid-column: 1 / -1; display: none; margin: 0;">
+          <p class="field campo-completo nota-campo" data-solo-editar="" hidden="hidden">
             <span>Categoría</span>
             <strong data-slot="categoriaTexto">Flores de Bach</strong>
           </p>
@@ -206,7 +206,7 @@
               <option th:each="u : ${unidades}" th:value="${u}" th:text="${u}">ml</option>
             </select>
           </label>
-          <label class="field" style="grid-column: 1 / -1;">
+          <label class="field campo-completo">
             <span>Precio unitario (S/.)</span>
             <input name="precio" type="number" min="0.01" max="99999.99" step="0.01" required="required" placeholder="Ej. 42.00"/>
             <small>Si la presentación ya tiene pedidos, solo se puede cambiar el precio.</small>

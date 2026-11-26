@@ -3,6 +3,7 @@ package com.homeolive.dao.jdbc;
 import com.homeolive.dao.ClienteDao;
 import com.homeolive.modelo.Cliente;
 import com.homeolive.modelo.DatosCliente;
+import com.homeolive.modelo.Pagina;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -37,6 +38,22 @@ public class ClienteDaoJdbc implements ClienteDao {
     @Override
     public List<Cliente> listar() {
         return jdbc.query(SELECT + " ORDER BY nombre_cliente, id_cliente", MAPA);
+    }
+
+    @Override
+    public Pagina<Cliente> paginar(String filtro, long solicitada) {
+        String condicion = filtro.isBlank() ? "" : """
+                 WHERE strpos(lower(concat_ws(' ', nombre_cliente, dni_cliente,
+                     telefono_cliente, ubicacion)), lower(:filtro)) > 0
+                """;
+        var params = new MapSqlParameterSource("filtro", filtro);
+        long total = jdbc.queryForObject("SELECT COUNT(*) FROM cliente" + condicion, params, Long.class);
+        long pagina = Pagina.ajustar(solicitada, total);
+        List<Cliente> filas = total == 0 ? List.of() : jdbc.query(SELECT + condicion
+                + " ORDER BY nombre_cliente, id_cliente LIMIT :limite OFFSET :desplazamiento",
+                params.addValue("limite", Pagina.TAMANO)
+                        .addValue("desplazamiento", (pagina - 1) * Pagina.TAMANO), MAPA);
+        return new Pagina<>(filas, total, pagina);
     }
 
     @Override

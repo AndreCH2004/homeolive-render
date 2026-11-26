@@ -24,5 +24,50 @@
   <input type="text" placeholder="Buscar por nombre, DNI o número..." th:attr="data-filtro=${tabla}"/>
 </div>
 
+<div th:fragment="busquedaServidor" class="search-box">
+  <svg th:replace="~{fragments/iconos :: icono('search', 18)}"></svg>
+  <input type="search" name="q" aria-label="Buscar" placeholder="Buscar por nombre, DNI o número..."
+         th:value="${filtro}"/>
+</div>
+
+<div th:fragment="encabezadoSeccion(titulo, descripcion)" class="section-heading">
+  <div><h3 th:text="${titulo}"></h3><p th:text="${descripcion}"></p></div>
+</div>
+
+<form th:fragment="filtrosPeriodo(ruta, tipo, etiqueta)" class="export-form" th:action="@{${ruta}}" method="get">
+  <div th:replace="~{fragments/componentes :: busquedaServidor}"></div>
+  <label class="field export-field">
+    <span>Mes</span>
+    <select name="mes" data-autoenviar="">
+      <option th:each="m : ${meses}" th:value="${m.valor()}" th:text="${m.nombre()}"
+              th:selected="${m.valor() == mesElegido}">Junio</option>
+    </select>
+  </label>
+  <label class="field export-field">
+    <span>Año</span>
+    <select name="anio" data-autoenviar="">
+      <option th:each="a : ${anios}" th:value="${a}" th:text="${a}"
+              th:selected="${a == anioElegido}">2026</option>
+    </select>
+  </label>
+  <button type="submit" class="button button-secondary">Buscar</button>
+  <button type="submit" class="button button-secondary" th:if="${rol.puedeExportar()}"
+          th:formaction="@{/reportes/exportar}" name="tipo" th:value="${tipo}">
+    <svg th:replace="~{fragments/iconos :: icono('download', 17)}"></svg>
+    <th:block th:text="${etiqueta}"></th:block>
+  </button>
+</form>
+
+<tr th:fragment="filaVacia(columnas, mensaje)">
+  <td class="empty-cell" th:colspan="${columnas}" th:text="${mensaje}"></td>
+</tr>
+
+<nav th:fragment="paginador(anterior, siguiente)" th:if="${pagina.ultima() > 1}"
+     class="paginador" aria-label="Paginación">
+  <a class="button button-secondary" th:if="${pagina.numero() > 1}" th:href="${anterior}" rel="prev">Anterior</a>
+  <span th:text="|Página ${pagina.numero()} de ${pagina.ultima()}|"></span>
+  <a class="button button-secondary" th:if="${pagina.numero() < pagina.ultima()}" th:href="${siguiente}" rel="next">Siguiente</a>
+</nav>
+
 </body>
 </html>

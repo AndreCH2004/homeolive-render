@@ -29,9 +29,7 @@
 
   <div class="home-grid">
     <section class="card">
-      <div class="section-heading">
-        <div><h3>Actividad reciente</h3><p>Últimos movimientos en los pedidos</p></div>
-      </div>
+      <div th:replace="~{fragments/componentes :: encabezadoSeccion('Actividad reciente', 'Últimos movimientos en los pedidos')}"></div>
       <div class="activity-list">
         <div class="activity-item" th:each="p : ${actividad}">
           <div class="order-bullet"><svg th:replace="~{fragments/iconos :: icono('box', 16)}"></svg></div>
@@ -46,9 +44,7 @@
     </section>
 
     <section class="card">
-      <div class="section-heading">
-        <div><h3>Accesos rápidos</h3><p>Herramientas para tu rol</p></div>
-      </div>
+      <div th:replace="~{fragments/componentes :: encabezadoSeccion('Accesos rápidos', 'Herramientas para tu rol')}"></div>
       <div class="quick-list">
         <a th:each="v : ${rol.accesosRapidos()}" th:href="@{${v.ruta()}}">
           <span class="quick-icon"><svg th:replace="~{fragments/iconos :: icono(${v.icono()}, 18)}"></svg></span>

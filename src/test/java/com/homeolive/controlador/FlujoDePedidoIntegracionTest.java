@@ -207,11 +207,16 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
     }
 
     @Test
-    void elFormularioMuestraElSiguienteNumeroDePedidoYDeVenta() throws Exception {
+    void elFormularioMuestraLaAsignacionSinConsumirNumeros() throws Exception {
+        String consulta = """
+                SELECT concat(p.last_value, ':', p.is_called, '/', v.last_value, ':', v.is_called)
+                FROM seq_codigo_pedido p CROSS JOIN seq_codigo_venta v
+                """;
+        String antes = jdbc.queryForObject(consulta, String.class);
         mvc.perform(get("/registro-pedidos").session(entrarComo(Rol.VENDEDOR)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("PED-1049")))
-                .andExpect(content().string(containsString("VEN-5082")));
+                .andExpect(content().string(containsString("Asignado al guardar")));
+        assertThat(jdbc.queryForObject(consulta, String.class)).isEqualTo(antes);
     }
 
     @Test

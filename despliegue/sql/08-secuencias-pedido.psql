@@ -1,0 +1,32 @@
+\set ON_ERROR_STOP on
+BEGIN;
+
+-- Ejecutar con los escritores detenidos durante el despliegue.
+ALTER TABLE pedido_verificado ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 0;
+
+CREATE SEQUENCE IF NOT EXISTS seq_codigo_pedido START WITH 1000;
+CREATE SEQUENCE IF NOT EXISTS seq_codigo_venta START WITH 5000;
+
+WITH maximo AS (
+    SELECT GREATEST(1000, MAX(substring(codigo_pedido FROM '^PED-([0-9]+)$')::bigint)) AS usado
+    FROM pedido_verificado
+)
+SELECT setval('seq_codigo_pedido', GREATEST(usado, last_value), is_called OR usado >= last_value)
+FROM maximo CROSS JOIN seq_codigo_pedido;
+
+WITH maximo AS (
+    SELECT GREATEST(5000, MAX(substring(codigo_venta FROM '^VEN-([0-9]+)$')::bigint)) AS usado
+    FROM pedido_verificado
+)
+SELECT setval('seq_codigo_venta', GREATEST(usado, last_value), is_called OR usado >= last_value)
+FROM maximo CROSS JOIN seq_codigo_venta;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'homeolive_app') THEN
+        GRANT USAGE, SELECT, UPDATE ON SEQUENCE seq_codigo_pedido, seq_codigo_venta TO homeolive_app;
+    END IF;
+END;
+$$;
+
+COMMIT;

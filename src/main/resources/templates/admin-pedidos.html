@@ -8,7 +8,10 @@
 
   <section class="card">
     <div class="table-toolbar">
-      <div th:replace="~{fragments/componentes :: buscador('tabla-admin-pedidos')}"></div>
+      <form class="filtro-tabla" method="get" th:action="@{/admin-pedidos}">
+        <div th:replace="~{fragments/componentes :: busquedaServidor}"></div>
+        <button type="submit" class="button button-secondary">Buscar</button>
+      </form>
       <button type="button" class="button button-primary" data-modal-abrir="modal-pedido-crear">
         Crear pedido
       </button>
@@ -17,7 +20,7 @@
     <div class="table-wrap">
       <table id="tabla-admin-pedidos">
         <thead>
-        <tr><th>Pedido</th><th>Cliente</th><th>Envío</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
+        <tr><th>Pedido</th><th>Cliente</th><th>Envío</th><th class="columna-numero">Total</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr>
         </thead>
         <tbody>
         <tr th:each="p : ${pedidos}">
@@ -27,17 +30,18 @@
             <th:block th:text="${p.envio().etiqueta()}">Motorizado</th:block>
             <small class="subcell" th:if="${p.idCourier() != null}" th:text="${p.idCourier()}">OLV-123</small>
           </td>
-          <td th:text="${p.montoTexto()}">S/ 168.00</td>
+          <td class="columna-numero" th:text="${p.montoTexto()}">S/ 168.00</td>
           <td><span th:replace="~{fragments/componentes :: estado(${p.estado()})}"></span></td>
-          <td>
+          <td class="columna-acciones">
             <div class="row-actions">
               <button type="button" aria-label="Editar"
-                      th:attr="data-modal-abrir='modal-pedido-editar',data-id=${p.id()},data-descripcion=|${p.codigo()} · ${p.venta()}|,data-cliente=${p.cliente().id()},data-ubicacion=${p.ubicacion()},data-envio=${p.envio().etiqueta()},data-estado=${p.estado().name()},data-id-courier=${p.idCourier()}">
+                      th:attr="data-modal-abrir='modal-pedido-editar',data-id=${p.id()},data-descripcion=|${p.codigo()} · ${p.venta()}|,data-cliente=${p.cliente().id()},data-ubicacion=${p.ubicacion()},data-envio=${p.envio().etiqueta()},data-estado=${p.estado().name()},data-id-courier=${p.idCourier()},data-version=${p.version()}">
                 <svg th:replace="~{fragments/iconos :: icono('edit', 18)}"></svg>
               </button>
               <form th:action="@{'/admin-pedidos/' + ${p.id()} + '/eliminar'}" method="post"
                     th:attr="data-confirmar='¿Eliminar el pedido ' + ${p.codigo()} + ' y sus ítems?'">
-        <input th:replace="~{fragments/csrf :: campo}"/>
+                <input th:replace="~{fragments/csrf :: campo}"/>
+                <input type="hidden" name="version" th:value="${p.version()}"/>
                 <button type="submit" class="danger-icon" aria-label="Eliminar">
                   <svg th:replace="~{fragments/iconos :: icono('trash', 18)}"></svg>
                 </button>
@@ -45,12 +49,18 @@
             </div>
           </td>
         </tr>
+        <th:block th:if="${pedidos.isEmpty()}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(6, 'No hay pedidos para mostrar.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>
+    <nav th:replace="~{fragments/componentes :: paginador(
+        @{/admin-pedidos(pagina=${pagina.numero() - 1},q=${filtro})},
+        @{/admin-pedidos(pagina=${pagina.numero() + 1},q=${filtro})})}"></nav>
 
     <div class="table-footer">
-      <span th:text="|${pedidos.size()} pedidos registrados|">6 pedidos registrados</span>
+      <span th:text="|${pagina.total()} pedidos registrados|">6 pedidos registrados</span>
       <span>El monto y los ítems no se editan: el precio queda congelado al momento de la venta.</span>
     </div>
   </section>
@@ -121,7 +131,8 @@
             <span>Estado</span>
             <select name="estado"><option th:each="e : ${estados}" th:value="${e.name()}" th:text="${e.etiqueta()}">En preparación</option></select>
           </label>
-          <label class="field" style="grid-column: 1 / -1;">
+          <input type="hidden" name="version"/>
+          <label class="field campo-completo">
             <span>id_pedido_courier</span>
             <input name="idCourier" maxlength="50" placeholder="Solo envíos por Olva o Shalom"/>
             <small>Obligatorio cuando el estado es «Por confirmar».</small>

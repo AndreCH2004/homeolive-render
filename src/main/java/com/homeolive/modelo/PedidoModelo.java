@@ -15,7 +15,6 @@ import com.homeolive.modelo.ResumenPanel;
 import com.homeolive.modelo.SolicitudPedido;
 import com.homeolive.modelo.TipoEnvio;
 import com.homeolive.modelo.Ubicacion;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +37,8 @@ import java.util.Optional;
 public class PedidoModelo {
 
     public static final int CANTIDAD_MAXIMA_POR_ITEM = 999;
-    private static final int INTENTOS_CODIGO = 3;
+    private static final String PEDIDO_MODIFICADO =
+            "El pedido cambió mientras lo editabas. Actualiza la pantalla e inténtalo nuevamente.";
 
     private final PedidoDao pedidos;
     private final PresentacionDao presentaciones;
@@ -62,10 +62,6 @@ public class PedidoModelo {
     /* ------------------------------------------------------------------ */
     /* Consultas                                                          */
     /* ------------------------------------------------------------------ */
-
-    public List<Pedido> listar() {
-        return pedidos.listar();
-    }
 
     public List<Pedido> listarPorEstado(EstadoPedido estado) {
         return pedidos.listarPorEstado(estado);
@@ -92,24 +88,24 @@ public class PedidoModelo {
                 .orElseThrow(() -> new ReglaNegocioException("El pedido solicitado no existe."));
     }
 
-    /** Vista previa del próximo N° de pedido (el definitivo se asigna al guardar). */
-    public String siguienteCodigoPedido() {
-        return pedidos.siguienteCodigoPedido();
-    }
-
-    /** Vista previa del próximo N° de venta (el definitivo se asigna al guardar). */
-    public String siguienteCodigoVenta() {
-        return pedidos.siguienteCodigoVenta();
-    }
-
     public ResumenPanel resumenPanel() {
-        Map<EstadoPedido, Integer> porEstado = pedidos.contarPorEstado();
-        LocalDate hoy = LocalDate.now(reloj);
-        int entregadosHoy = pedidos.contarEntregadosEntre(hoy.atStartOfDay(), hoy.plusDays(1).atStartOfDay());
-        return new ResumenPanel(porEstado.get(EstadoPedido.EN_PREPARACION),
-                porEstado.get(EstadoPedido.LISTO_PARA_ENVIO),
-                porEstado.get(EstadoPedido.POR_CONFIRMAR),
-                entregadosHoy);
+        return pedidos.resumenPanel(LocalDate.now(reloj));
+    }
+
+    public Pagina<Pedido> paginar(String filtro, long pagina) {
+        return pedidos.paginar(filtro, pagina);
+    }
+
+    public Pagina<Pedido> paginarPorCliente(long cliente, long pagina) {
+        return pedidos.paginarPorCliente(cliente, pagina);
+    }
+
+    public Pagina<Pedido> paginarPorPeriodo(LocalDate desde, LocalDate hasta, String filtro, long pagina) {
+        return pedidos.paginarPorPeriodo(desde, hasta, filtro, pagina);
+    }
+
+    public PedidoDao.TotalesPeriodo totalesPeriodo(LocalDate desde, LocalDate hasta) {
+        return pedidos.totalesPeriodo(desde, hasta);
     }
 
     /* ------------------------------------------------------------------ */
@@ -161,8 +157,9 @@ public class PedidoModelo {
      */
     @Transactional
     public Pedido actualizarAdmin(long id, long idCliente, String ubicacionTexto, String envioTexto,
-                                  String estadoTexto, String idCourierTexto, long idEmpleado) {
-        Pedido actual = obtener(id);
+                                  String estadoTexto, String idCourierTexto, long idEmpleado, long version) {
+        Pedido actual = pedidos.buscarPorId(id).filter(pedido -> pedido.version() == version)
+                .orElseThrow(() -> new ReglaNegocioException(PEDIDO_MODIFICADO));
         clientes.obtener(idCliente);
         Ubicacion ubicacion = validarUbicacion(ubicacionTexto);
         TipoEnvio envio = validarEnvio(envioTexto, ubicacion);
@@ -181,7 +178,9 @@ public class PedidoModelo {
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
         LocalDateTime fecha = estado != actual.estado() ? ahora : actual.fechaActualizacion();
-        pedidos.actualizarAdmin(id, idCliente, ubicacion.etiqueta(), envio, estado, fecha);
+        if (!pedidos.actualizarAdmin(id, idCliente, ubicacion.etiqueta(), envio, estado, fecha, version)) {
+            throw new ReglaNegocioException(PEDIDO_MODIFICADO);
+        }
 
         String idCourierActual = actual.idCourier() == null ? "" : actual.idCourier();
         boolean cambioLogistico = estado != actual.estado() || envio != actual.envio()
@@ -206,8 +205,12 @@ public class PedidoModelo {
 
     @Transactional
     public void eliminar(long id, Long usuario) {
-        obtener(id);
-        inventario.revertirPedido(id, usuario);
+        eliminar(id, usuario, null);
+    }
+
+    @Transactional
+    public void eliminar(long id, Long usuario, Long version) {
+        inventario.revertirPedido(id, usuario, version);
         pedidos.eliminar(id);
     }
 
@@ -218,20 +221,9 @@ public class PedidoModelo {
     private Pedido crearPedido(long idCliente, Ubicacion ubicacion, TipoEnvio envio, List<ItemPedido> items, Long usuario) {
         BigDecimal monto = items.stream().map(ItemPedido::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         LocalDateTime ahora = LocalDateTime.now(reloj);
-        long id;
-        for (int intento = 1; ; intento++) {
-            try {
-                id = pedidos.insertar(new NuevoPedido(pedidos.siguienteCodigoPedido(),
-                        pedidos.siguienteCodigoVenta(), idCliente, ubicacion.etiqueta(), envio,
-                        EstadoPedido.EN_PREPARACION, monto, ahora, items));
-                break;
-            } catch (DuplicateKeyException e) {
-                // Otro registro simultáneo tomó el mismo número: se vuelve a calcular.
-                if (intento >= INTENTOS_CODIGO) {
-                    throw new ReglaNegocioException("No se pudo generar el número de pedido. Inténtalo nuevamente.");
-                }
-            }
-        }
+        long id = pedidos.insertar(new NuevoPedido(null, null, idCliente, ubicacion.etiqueta(), envio,
+                EstadoPedido.EN_PREPARACION, monto, ahora, items));
+
         for (ItemPedido item : items.stream().sorted(Comparator.comparingLong(ItemPedido::idMedicina)).toList()) {
             inventario.mover(item.idMedicina(), "SALIDA", -item.cantidad(), null, id, usuario, false);
         }

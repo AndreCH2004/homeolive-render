@@ -60,8 +60,6 @@ class PedidoModeloTest {
                 .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(1, "Calma Kids", 2L, 20L)));
         when(clienteDao.buscarPorDni("72541863")).thenReturn(Optional.empty());
         when(clienteDao.insertar(any())).thenReturn(10L);
-        when(pedidos.siguienteCodigoPedido()).thenReturn("PED-1049");
-        when(pedidos.siguienteCodigoVenta()).thenReturn("VEN-5082");
         when(pedidos.insertar(any())).thenReturn(77L);
         when(pedidos.buscarPorId(77L)).thenReturn(Optional.of(pedidoGuardado()));
     }
@@ -93,8 +91,8 @@ class PedidoModeloTest {
         assertThat(guardado.estado()).isEqualTo(EstadoPedido.EN_PREPARACION);
         assertThat(guardado.monto()).isEqualByComparingTo("84.00");
         assertThat(guardado.idCliente()).isEqualTo(10L);
-        assertThat(guardado.codigoPedido()).isEqualTo("PED-1049");
-        assertThat(guardado.codigoVenta()).isEqualTo("VEN-5082");
+        assertThat(guardado.codigoPedido()).isNull();
+        assertThat(guardado.codigoVenta()).isNull();
         assertThat(guardado.items()).hasSize(1);
         assertThat(guardado.items().get(0).precioUnitario()).isEqualByComparingTo("42.00");
         assertThat(guardado.items().get(0).producto()).isEqualTo("Calma Kids");
@@ -245,7 +243,8 @@ class PedidoModeloTest {
 
     @Test
     void eliminarUnPedidoInexistenteMuestraError() {
-        when(pedidos.buscarPorId(anyLong())).thenReturn(Optional.empty());
+        doThrow(new ReglaNegocioException("El pedido solicitado no existe."))
+                .when(inventario).revertirPedido(123L, null, null);
         assertThatThrownBy(() -> modelo.eliminar(123L)).hasMessageContaining("no existe");
         verify(pedidos, never()).eliminar(anyLong());
     }

@@ -38,7 +38,8 @@ class FlujoPedidoModeloTest {
     void preparar() {
         flujo = new FlujoPedidoModelo(pedidos, empaquetado,
                 Clock.fixed(Instant.parse("2026-10-22T15:00:00Z"), Zona.LIMA));
-        when(pedidos.cambiarEstado(anyLong(), any(), any(), any())).thenReturn(true);
+        when(pedidos.cambiarEstado(anyLong(), any(), any(), any(), anyLong())).thenReturn(true);
+        when(pedidos.marcarPorConfirmar(anyLong(), any(), any(), anyLong())).thenReturn(true);
     }
 
     private void existe(EstadoPedido estado, TipoEnvio envio) {
@@ -56,14 +57,14 @@ class FlujoPedidoModeloTest {
         flujo.marcarListoParaEnvio(1L);
         verify(pedidos).cambiarEstado(org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(EstadoPedido.EN_PREPARACION),
-                org.mockito.ArgumentMatchers.eq(EstadoPedido.LISTO_PARA_ENVIO), any(LocalDateTime.class));
+                org.mockito.ArgumentMatchers.eq(EstadoPedido.LISTO_PARA_ENVIO), any(LocalDateTime.class), anyLong());
     }
 
     @Test
     void unPedidoQueNoEstaEnPreparacionNoPuedeMarcarseListo() {
         existe(EstadoPedido.ENTREGADO, TipoEnvio.OLVA);
         assertThatThrownBy(() -> flujo.marcarListoParaEnvio(1L)).hasMessageContaining("no puede");
-        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any());
+        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any(), anyLong());
     }
 
     @Test
@@ -92,6 +93,15 @@ class FlujoPedidoModeloTest {
     }
 
     @Test
+    void siSePierdeLaTransicionACourierNoSeRegistraElEmpaquetado() {
+        existe(EstadoPedido.LISTO_PARA_ENVIO, TipoEnvio.OLVA);
+        when(pedidos.marcarPorConfirmar(anyLong(), any(), any(), anyLong())).thenReturn(false);
+        assertThatThrownBy(() -> flujo.marcarPorConfirmar(1L, "Shalom", "SHA-1", 9L))
+                .hasMessageContaining("ya cambió de estado");
+        verifyNoInteractions(empaquetado);
+    }
+
+    @Test
     void elMotorizadoNoPasaPorPorConfirmar() {
         existe(EstadoPedido.LISTO_PARA_ENVIO, TipoEnvio.MOTORIZADO);
         assertThatThrownBy(() -> flujo.marcarPorConfirmar(1L, "Olva", "OLV-1", 9L))
@@ -109,12 +119,12 @@ class FlujoPedidoModeloTest {
     void elMotorizadoSoloSeEntregaCuandoElClienteConfirmaLaRecepcion() {
         existe(EstadoPedido.LISTO_PARA_ENVIO, TipoEnvio.MOTORIZADO);
         assertThatThrownBy(() -> flujo.marcarEntregado(1L, NADA, 9L)).hasMessageContaining("recibió");
-        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any());
+        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any(), anyLong());
 
         flujo.marcarEntregado(1L, new ConfirmacionEntrega(true, false, false), 9L);
         verify(pedidos).cambiarEstado(org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(EstadoPedido.LISTO_PARA_ENVIO),
-                org.mockito.ArgumentMatchers.eq(EstadoPedido.ENTREGADO), any(LocalDateTime.class));
+                org.mockito.ArgumentMatchers.eq(EstadoPedido.ENTREGADO), any(LocalDateTime.class), anyLong());
         verify(empaquetado).registrar(org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(TipoEnvio.MOTORIZADO), org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.eq(9L), any(LocalDateTime.class));
@@ -127,12 +137,12 @@ class FlujoPedidoModeloTest {
                 .hasMessageContaining("listo para recoger");
         assertThatThrownBy(() -> flujo.marcarEntregado(1L, new ConfirmacionEntrega(false, true, false), 9L))
                 .hasMessageContaining("llamar al cliente");
-        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any());
+        verify(pedidos, never()).cambiarEstado(anyLong(), any(), any(), any(), anyLong());
 
         flujo.marcarEntregado(1L, new ConfirmacionEntrega(false, true, true), 9L);
         verify(pedidos).cambiarEstado(org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(EstadoPedido.POR_CONFIRMAR),
-                org.mockito.ArgumentMatchers.eq(EstadoPedido.ENTREGADO), any(LocalDateTime.class));
+                org.mockito.ArgumentMatchers.eq(EstadoPedido.ENTREGADO), any(LocalDateTime.class), anyLong());
     }
 
     @Test
@@ -152,7 +162,7 @@ class FlujoPedidoModeloTest {
     @Test
     void siOtroUsuarioYaCambioElEstadoSeAvisa() {
         existe(EstadoPedido.EN_PREPARACION, TipoEnvio.OLVA);
-        when(pedidos.cambiarEstado(anyLong(), any(), any(), any())).thenReturn(false);
+        when(pedidos.cambiarEstado(anyLong(), any(), any(), any(), anyLong())).thenReturn(false);
         assertThatThrownBy(() -> flujo.marcarListoParaEnvio(1L)).hasMessageContaining("ya cambió de estado");
     }
 }

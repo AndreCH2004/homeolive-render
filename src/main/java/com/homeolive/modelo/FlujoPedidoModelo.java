@@ -42,8 +42,7 @@ public class FlujoPedidoModelo {
     public Pedido marcarListoParaEnvio(long idPedido) {
         Pedido pedido = obtener(idPedido);
         exigirEstado(pedido, EstadoPedido.EN_PREPARACION, "marcarse como «listo para envío»");
-        cambiar(pedido, EstadoPedido.LISTO_PARA_ENVIO);
-        return obtener(idPedido);
+        return cambiar(pedido, EstadoPedido.LISTO_PARA_ENVIO, pedido.idCourier(), LocalDateTime.now(reloj));
     }
 
     @Transactional
@@ -63,20 +62,18 @@ public class FlujoPedidoModelo {
         }
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
-        if (courier != pedido.envio()) {
-            // El courier realmente usado manda sobre el que se eligió al registrar la venta.
-            pedidos.actualizarAdmin(idPedido, pedido.cliente().id(), pedido.ubicacion(), courier,
-                    pedido.estado(), pedido.fechaActualizacion());
+        if (!pedidos.marcarPorConfirmar(idPedido, courier, ahora, pedido.version())) {
+            throw pedidoModificado();
         }
-        cambiar(pedido, EstadoPedido.POR_CONFIRMAR);
         empaquetado.registrar(idPedido, courier, idCourier, idEmpleado, ahora);
-        return obtener(idPedido);
+        return conTransicion(pedido, EstadoPedido.POR_CONFIRMAR, courier, idCourier, ahora);
     }
 
     @Transactional
     public Pedido marcarEntregado(long idPedido, ConfirmacionEntrega confirmacion, long idEmpleado) {
         Pedido pedido = obtener(idPedido);
-        switch (pedido.estado()) {
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        return switch (pedido.estado()) {
             case LISTO_PARA_ENVIO -> {
                 if (pedido.envio().esCourier()) {
                     throw new ReglaNegocioException(
@@ -85,8 +82,9 @@ public class FlujoPedidoModelo {
                 if (!confirmacion.clienteConfirmoRecepcion()) {
                     throw new ReglaNegocioException("Confirma que el cliente recibió su pedido.");
                 }
-                cambiar(pedido, EstadoPedido.ENTREGADO);
-                empaquetado.registrar(idPedido, TipoEnvio.MOTORIZADO, null, idEmpleado, LocalDateTime.now(reloj));
+                Pedido entregado = cambiar(pedido, EstadoPedido.ENTREGADO, null, ahora);
+                empaquetado.registrar(idPedido, TipoEnvio.MOTORIZADO, null, idEmpleado, ahora);
+                yield entregado;
             }
             case POR_CONFIRMAR -> {
                 if (!confirmacion.plataformaListoParaRecoger()) {
@@ -97,13 +95,12 @@ public class FlujoPedidoModelo {
                     throw new ReglaNegocioException(
                             "Antes de marcarlo como entregado debes llamar al cliente para avisarle que ya puede recoger su pedido.");
                 }
-                cambiar(pedido, EstadoPedido.ENTREGADO);
+                yield cambiar(pedido, EstadoPedido.ENTREGADO, pedido.idCourier(), ahora);
             }
             default -> throw new ReglaNegocioException(
                     "El pedido " + pedido.codigo() + " no puede marcarse como entregado desde «"
                             + pedido.estado().etiqueta() + "».");
-        }
-        return obtener(idPedido);
+        };
     }
 
     /** Normaliza el id del courier; devuelve cadena vacía si no se indicó. Lanza error si es inválido. */
@@ -134,10 +131,21 @@ public class FlujoPedidoModelo {
         }
     }
 
-    private void cambiar(Pedido pedido, EstadoPedido nuevo) {
-        if (!pedidos.cambiarEstado(pedido.id(), pedido.estado(), nuevo, LocalDateTime.now(reloj))) {
-            throw new ReglaNegocioException(
-                    "El pedido ya cambió de estado. Actualiza la pantalla e inténtalo nuevamente.");
+    private Pedido cambiar(Pedido pedido, EstadoPedido nuevo, String idCourier, LocalDateTime cuando) {
+        if (!pedidos.cambiarEstado(pedido.id(), pedido.estado(), nuevo, cuando, pedido.version())) {
+            throw pedidoModificado();
         }
+        return conTransicion(pedido, nuevo, pedido.envio(), idCourier, cuando);
+    }
+
+    private static Pedido conTransicion(Pedido pedido, EstadoPedido estado, TipoEnvio envio, String courier,
+                                        LocalDateTime cuando) {
+        return new Pedido(pedido.id(), pedido.codigo(), pedido.venta(), pedido.cliente(), pedido.ubicacion(),
+                envio, estado, pedido.monto(), pedido.fechaRegistro(), cuando, pedido.items(), courier, pedido.version() + 1);
+    }
+
+    private ReglaNegocioException pedidoModificado() {
+        return new ReglaNegocioException(
+                "El pedido ya cambió de estado. Actualiza la pantalla e inténtalo nuevamente.");
     }
 }

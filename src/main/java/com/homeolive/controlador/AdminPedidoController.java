@@ -30,9 +30,14 @@ public class AdminPedidoController {
     }
 
     @GetMapping("/admin-pedidos")
-    public String listar(Model model) {
+    public String listar(@RequestParam(defaultValue = "") String q,
+                         @RequestParam(defaultValue = "1") long pagina, Model model) {
         model.addAttribute("vista", Vista.ADMIN_PEDIDOS);
-        model.addAttribute("pedidos", pedidos.listar());
+        String filtro = q.strip();
+        var resultado = pedidos.paginar(filtro, pagina);
+        model.addAttribute("filtro", filtro);
+        model.addAttribute("pagina", resultado);
+        model.addAttribute("pedidos", resultado.filas());
         model.addAttribute("clientes", clientes.listar());
         model.addAttribute("estados", EstadoPedido.values());
         return "admin-pedidos";
@@ -60,10 +65,11 @@ public class AdminPedidoController {
                          @RequestParam(name = "envio", defaultValue = "") String envio,
                          @RequestParam(name = "estado", defaultValue = "") String estado,
                          @RequestParam(name = "idCourier", defaultValue = "") String idCourier,
+                         @RequestParam(defaultValue = "-1") long version,
                          HttpSession sesion, RedirectAttributes avisos) {
         try {
             Pedido pedido = pedidos.actualizarAdmin(id, idCliente, ubicacion, envio, estado, idCourier,
-                    UsuarioSesion.de(sesion).idEmpleado());
+                    UsuarioSesion.de(sesion).idEmpleado(), version);
             avisos.addFlashAttribute("mensaje", "Pedido " + pedido.codigo() + " actualizado correctamente.");
         } catch (ReglaNegocioException e) {
             avisos.addFlashAttribute("error", e.getMessage());
@@ -72,9 +78,10 @@ public class AdminPedidoController {
     }
 
     @PostMapping("/admin-pedidos/{id}/eliminar")
-    public String eliminar(@PathVariable long id, HttpSession sesion, RedirectAttributes avisos) {
+    public String eliminar(@PathVariable long id, @RequestParam(defaultValue = "-1") long version,
+                           HttpSession sesion, RedirectAttributes avisos) {
         try {
-            pedidos.eliminar(id, UsuarioSesion.de(sesion).idUsuario());
+            pedidos.eliminar(id, UsuarioSesion.de(sesion).idUsuario(), version);
             avisos.addFlashAttribute("mensaje", "Pedido eliminado correctamente.");
         } catch (ReglaNegocioException e) {
             avisos.addFlashAttribute("error", e.getMessage());

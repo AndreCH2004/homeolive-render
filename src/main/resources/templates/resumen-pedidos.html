@@ -6,29 +6,7 @@
 
   <section class="card">
     <div class="table-toolbar">
-      <div th:replace="~{fragments/componentes :: buscador('tabla-pedidos')}"></div>
-
-      <form class="export-form" th:action="@{/resumen-pedidos}" method="get">
-        <label class="field export-field">
-          <span>Mes</span>
-          <select name="mes" data-autoenviar="">
-            <option th:each="m : ${meses}" th:value="${m.valor()}" th:text="${m.nombre()}"
-                    th:selected="${m.valor() == mesElegido}">Junio</option>
-          </select>
-        </label>
-        <label class="field export-field">
-          <span>Año</span>
-          <select name="anio" data-autoenviar="">
-            <option th:each="a : ${anios}" th:value="${a}" th:text="${a}"
-                    th:selected="${a == anioElegido}">2026</option>
-          </select>
-        </label>
-        <button type="submit" class="button button-secondary" th:if="${rol.puedeExportar()}"
-                th:formaction="@{/reportes/exportar}" name="tipo" value="pedidos">
-          <svg th:replace="~{fragments/iconos :: icono('download', 17)}"></svg>
-          Exportar pedidos del mes
-        </button>
-      </form>
+      <form th:replace="~{fragments/componentes :: filtrosPeriodo('/resumen-pedidos', 'pedidos', 'Exportar pedidos del mes')}"></form>
     </div>
 
     <div class="table-wrap">
@@ -45,15 +23,18 @@
           <td th:text="${p.fecha()}">Hoy, 09:42</td>
           <td><span th:replace="~{fragments/componentes :: estado(${p.estado()})}"></span></td>
         </tr>
-        <tr th:if="${pedidos.isEmpty()}">
-          <td colspan="6" class="empty-cell" th:text="|No hay pedidos registrados en ${periodoTexto}.|">No hay pedidos en este periodo.</td>
-        </tr>
+        <th:block th:if="${pedidos.isEmpty()}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(6, |No hay pedidos registrados en ${periodoTexto}.|)}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>
+    <nav th:replace="~{fragments/componentes :: paginador(
+        @{/resumen-pedidos(pagina=${pagina.numero() - 1},q=${filtro},mes=${mesElegido},anio=${anioElegido})},
+        @{/resumen-pedidos(pagina=${pagina.numero() + 1},q=${filtro},mes=${mesElegido},anio=${anioElegido})})}"></nav>
 
     <div class="table-footer">
-      <span th:text="|${pedidos.size()} pedidos en ${periodoTexto}|">6 pedidos en Octubre 2026</span>
+      <span th:text="|${pagina.total()} pedidos en ${periodoTexto}|">6 pedidos en Octubre 2026</span>
       <span>El reporte exportado incluye el detalle y los totales del periodo elegido.</span>
     </div>
   </section>

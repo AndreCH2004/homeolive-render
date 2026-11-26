@@ -66,7 +66,7 @@ class ReportesYResumenesTest extends PruebaIntegracion {
     void unMesConPedidosListaSoloLosDeEsePeriodo() throws Exception {
         var delMes = pedidos.listarPorPeriodo(hoy.withDayOfMonth(1), hoy.withDayOfMonth(hoy.lengthOfMonth()));
         var primero = delMes.get(0);
-        var otroMes = pedidos.listar().stream()
+        var otroMes = pedidos.paginar("", 1).filas().stream()
                 .filter(p -> p.fechaDia().getMonthValue() != hoy.getMonthValue()
                         && p.fechaDia().getYear() >= hoy.getYear() - 2).findFirst().orElseThrow();
 

@@ -138,7 +138,8 @@ class ProductosInventarioTest extends PruebaIntegracion {
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Stock bajo")))
                 .andExpect(content().string(containsString("SALIDA")));
 
-        mvc.perform(post("/admin-pedidos/" + salida.idPedido() + "/eliminar").session(admin))
+        mvc.perform(post("/admin-pedidos/" + salida.idPedido() + "/eliminar").session(admin)
+                        .param("version", "0"))
                 .andExpect(flash().attributeExists("mensaje"));
         assertThat(stock(medicina)).isEqualTo(1);
         var movimientos = productos.historial(medicina);

@@ -5,6 +5,10 @@ import com.homeolive.modelo.ItemPedido;
 import com.homeolive.modelo.Pedido;
 import com.homeolive.modelo.PeriodoReporte;
 import com.homeolive.modelo.TipoEnvio;
+import com.homeolive.dao.PedidoDao;
+import com.homeolive.dao.PedidoDao.ConteoPedidos;
+import com.homeolive.dao.PedidoDao.TotalesPeriodo;
+import com.homeolive.dao.PedidoDao.VentasCategoria;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -19,6 +23,8 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -26,12 +32,8 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Generación de los reportes .xlsx con Apache POI.
@@ -39,7 +41,7 @@ import java.util.Map;
  * <p>Dos libros: resumen de pedidos (una fila por pedido) y resumen de ventas
  * (una fila por venta, más hoja de ventas por categoría). Ambos aceptan un
  * periodo: por omisión los últimos 30 días, o el mes y año elegidos. Los datos
- * se consultan a través de {@link PedidoModelo} (capa DAO sobre PostgreSQL).</p>
+ * se consultan a través de {@link PedidoDao} (capa DAO sobre PostgreSQL).</p>
  */
 @Component
 public class ReporteModelo {
@@ -86,24 +88,30 @@ public class ReporteModelo {
         }
     }
 
-    private record Fila(String etiqueta, String extra, int cantidad, BigDecimal monto) {
+    private static final ConteoPedidos SIN_PEDIDOS = new ConteoPedidos(null, null, 0, 0, BigDecimal.ZERO);
+
+    private final PedidoDao dao;
+
+    public ReporteModelo(PedidoDao dao) {
+        this.dao = dao;
     }
 
-    private final PedidoModelo pedidos;
-
-    public ReporteModelo(PedidoModelo pedidos) {
-        this.pedidos = pedidos;
-    }
-
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public byte[] generar(Tipo tipo, PeriodoReporte periodo) {
-        List<Pedido> pedidos = filtrar(periodo, null);
+        List<Pedido> pedidos = dao.listarPorPeriodo(periodo.desde(), periodo.hasta());
         try (Workbook libro = new XSSFWorkbook(); ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
             if (tipo == Tipo.VENTAS) {
-                hojaVentas(libro.createSheet("Resumen de ventas"), libro, periodo, pedidos);
-                hojaVentasPorCategoria(libro.createSheet("Ventas por categoría"), libro, pedidos);
+                TotalesPeriodo totales = dao.totalesPeriodo(periodo.desde(), periodo.hasta());
+                hojaVentas(libro.createSheet("Resumen de ventas"), libro, periodo, pedidos, totales);
+                hojaVentasPorCategoria(libro.createSheet("Ventas por categoría"), libro,
+                        dao.resumirVentasPorCategoria(periodo.desde(), periodo.hasta()));
             } else {
-                hojaPedidos(libro.createSheet("Resumen de pedidos"), libro, periodo, pedidos);
-                hojaPedidosPorEstado(libro.createSheet("Pedidos por estado"), libro, pedidos);
+                List<ConteoPedidos> resumen = dao.resumirPedidos(periodo.desde(), periodo.hasta());
+                ConteoPedidos total = resumen.stream().filter(f -> f.estado() == null && f.envio() == null)
+                        .findFirst().orElseThrow();
+                hojaPedidos(libro.createSheet("Resumen de pedidos"), libro, periodo, pedidos,
+                        new TotalesPeriodo(total.cantidad(), total.monto()));
+                hojaPedidosPorEstado(libro.createSheet("Pedidos por estado"), libro, resumen, total);
             }
             libro.write(salida);
             return salida.toByteArray();
@@ -120,12 +128,13 @@ public class ReporteModelo {
     /* Hojas                                                              */
     /* ------------------------------------------------------------------ */
 
-    private void hojaPedidos(Sheet hoja, Workbook libro, PeriodoReporte periodo, List<Pedido> pedidos) {
+    private void hojaPedidos(Sheet hoja, Workbook libro, PeriodoReporte periodo, List<Pedido> pedidos,
+                             TotalesPeriodo totales) {
         Estilos est = new Estilos(libro);
 
         int fila = cabecera(hoja, est, "REPORTE DE PEDIDOS", periodo,
                 "Detalle de los pedidos registrados en el periodo, con su estado actual.");
-        fila = filtros(hoja, est, fila, pedidos);
+        fila = filtros(hoja, est, fila, totales);
 
         int inicio = fila;
         String[] titulos = {"N° pedido", "N° venta", "Fecha", "Hora", "Cliente", "DNI",
@@ -162,12 +171,13 @@ public class ReporteModelo {
         notas(hoja, est, fin + 2, "El estado corresponde a la etapa actual del pedido al momento de generar el reporte.");
     }
 
-    private void hojaVentas(Sheet hoja, Workbook libro, PeriodoReporte periodo, List<Pedido> pedidos) {
+    private void hojaVentas(Sheet hoja, Workbook libro, PeriodoReporte periodo, List<Pedido> pedidos,
+                             TotalesPeriodo totales) {
         Estilos est = new Estilos(libro);
 
         int fila = cabecera(hoja, est, "REPORTE DE VENTAS", periodo,
                 "Ventas registradas en el periodo. Cada pedido verificado constituye una venta.");
-        fila = filtros(hoja, est, fila, pedidos);
+        fila = filtros(hoja, est, fila, totales);
 
         int inicio = fila;
         String[] titulos = {"N° venta", "N° pedido", "Fecha", "DNI", "Cliente",
@@ -178,7 +188,6 @@ public class ReporteModelo {
         estiloFila(hoja.getRow(inicio), est.encabezado, titulos.length);
 
         int r = inicio + 1;
-        BigDecimal total = BigDecimal.ZERO;
         for (Pedido p : pedidos) {
             Row row = hoja.createRow(r++);
             row.createCell(0).setCellValue(p.venta());
@@ -192,13 +201,12 @@ public class ReporteModelo {
             estiloFila(row, est.detalle, titulos.length);
             row.getCell(2).setCellStyle(est.fecha);
             row.getCell(7).setCellStyle(est.moneda);
-            total = total.add(p.monto());
         }
 
         Row totalRow = hoja.createRow(r);
         totalRow.createCell(0).setCellValue("TOTAL DEL PERIODO");
-        totalRow.createCell(1).setCellValue(pedidos.size() + " ventas");
-        totalRow.createCell(7).setCellValue(total.doubleValue());
+        totalRow.createCell(1).setCellValue(totales.cantidad() + " ventas");
+        totalRow.createCell(7).setCellValue(totales.monto().doubleValue());
         estiloFila(totalRow, est.total, titulos.length);
         totalRow.getCell(1).setCellStyle(est.total);
         totalRow.getCell(7).setCellStyle(est.totalMoneda);
@@ -209,7 +217,7 @@ public class ReporteModelo {
         notas(hoja, est, r + 2, "Monto pagado = monto_pago del pedido verificado, congelado al momento de la venta.");
     }
 
-    private void hojaVentasPorCategoria(Sheet hoja, Workbook libro, List<Pedido> pedidos) {
+    private void hojaVentasPorCategoria(Sheet hoja, Workbook libro, List<VentasCategoria> filas) {
         Estilos est = new Estilos(libro);
         hoja.createRow(0).createCell(0).setCellValue("VENTAS POR CATEGORÍA DE PRODUCTO");
         hoja.getRow(0).getCell(0).setCellStyle(est.titulo);
@@ -221,28 +229,14 @@ public class ReporteModelo {
         }
         estiloFila(hoja.getRow(2), est.encabezado, titulos.length);
 
-        Map<String, BigDecimal> montos = new LinkedHashMap<>();
-        Map<String, Integer> items = new LinkedHashMap<>();
-        Map<String, Integer> unidades = new LinkedHashMap<>();
-        for (Pedido p : pedidos) {
-            for (ItemPedido it : p.items()) {
-                montos.merge(it.categoria(), it.subtotal(), BigDecimal::add);
-                items.merge(it.categoria(), 1, Integer::sum);
-                unidades.merge(it.categoria(), it.cantidad(), Integer::sum);
-            }
-        }
-        BigDecimal total = montos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        List<Fila> filas = new ArrayList<>();
-        montos.forEach((categoria, monto) -> filas.add(new Fila(categoria, null, unidades.get(categoria), monto)));
-        filas.sort(Comparator.comparing(Fila::monto).reversed());
-
+        VentasCategoria totales = filas.get(filas.size() - 1);
+        BigDecimal total = totales.monto();
         int r = 3;
-        for (Fila f : filas) {
+        for (VentasCategoria f : filas.subList(0, filas.size() - 1)) {
             Row row = hoja.createRow(r++);
-            row.createCell(0).setCellValue(f.etiqueta());
-            row.createCell(1).setCellValue(items.get(f.etiqueta()));
-            row.createCell(2).setCellValue(f.cantidad());
+            row.createCell(0).setCellValue(f.categoria());
+            row.createCell(1).setCellValue(f.items());
+            row.createCell(2).setCellValue(f.unidades());
             row.createCell(3).setCellValue(f.monto().doubleValue());
             double parte = total.signum() == 0 ? 0
                     : f.monto().multiply(BigDecimal.valueOf(100))
@@ -257,8 +251,8 @@ public class ReporteModelo {
 
         Row totalRow = hoja.createRow(r);
         totalRow.createCell(0).setCellValue("TOTAL");
-        totalRow.createCell(1).setCellValue(items.values().stream().mapToInt(Integer::intValue).sum());
-        totalRow.createCell(2).setCellValue(unidades.values().stream().mapToInt(Integer::intValue).sum());
+        totalRow.createCell(1).setCellValue(totales.items());
+        totalRow.createCell(2).setCellValue(totales.unidades());
         totalRow.createCell(3).setCellValue(total.doubleValue());
         totalRow.createCell(4).setCellValue(total.signum() == 0 ? 0 : 1);
         estiloFila(totalRow, est.total, titulos.length);
@@ -273,7 +267,7 @@ public class ReporteModelo {
                 "Participación = monto de la categoría / monto total vendido en el periodo.");
     }
 
-    private void hojaPedidosPorEstado(Sheet hoja, Workbook libro, List<Pedido> pedidos) {
+    private void hojaPedidosPorEstado(Sheet hoja, Workbook libro, List<ConteoPedidos> resumen, ConteoPedidos totales) {
         Estilos est = new Estilos(libro);
         hoja.createRow(0).createCell(0).setCellValue("PEDIDOS POR ESTADO Y TIPO DE ENVÍO");
         hoja.getRow(0).getCell(0).setCellStyle(est.titulo);
@@ -286,14 +280,15 @@ public class ReporteModelo {
         estiloFila(hoja.getRow(2), est.encabezado, titulos.length);
 
         int r = 3;
-        BigDecimal total = pedidos.stream().map(Pedido::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal total = totales.monto();
         for (EstadoPedido estado : EstadoPedido.values()) {
-            List<Pedido> delEstado = pedidos.stream().filter(p -> p.estado() == estado).toList();
-            BigDecimal monto = delEstado.stream().map(Pedido::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
+            ConteoPedidos grupo = resumen.stream().filter(f -> estado.name().equals(f.estado()))
+                    .findFirst().orElse(SIN_PEDIDOS);
+            BigDecimal monto = grupo.monto();
             Row row = hoja.createRow(r++);
             row.createCell(0).setCellValue(estado.etiqueta());
-            row.createCell(1).setCellValue(delEstado.size());
-            row.createCell(2).setCellValue(delEstado.stream().mapToInt(Pedido::cantidadItems).sum());
+            row.createCell(1).setCellValue(grupo.cantidad());
+            row.createCell(2).setCellValue(grupo.unidades());
             row.createCell(3).setCellValue(monto.doubleValue());
             double parte = total.signum() == 0 ? 0
                     : monto.multiply(BigDecimal.valueOf(100)).divide(total, 2, RoundingMode.HALF_UP).doubleValue() / 100;
@@ -307,8 +302,8 @@ public class ReporteModelo {
 
         Row totalRow = hoja.createRow(r++);
         totalRow.createCell(0).setCellValue("TOTAL");
-        totalRow.createCell(1).setCellValue(pedidos.size());
-        totalRow.createCell(2).setCellValue(pedidos.stream().mapToInt(Pedido::cantidadItems).sum());
+        totalRow.createCell(1).setCellValue(totales.cantidad());
+        totalRow.createCell(2).setCellValue(totales.unidades());
         totalRow.createCell(3).setCellValue(total.doubleValue());
         totalRow.createCell(4).setCellValue(total.signum() == 0 ? 0 : 1);
         estiloFila(totalRow, est.total, titulos.length);
@@ -324,12 +319,12 @@ public class ReporteModelo {
         sub.createCell(3).setCellValue("Monto (S/)");
         estiloFila(sub, est.encabezado, 4);
         for (TipoEnvio envio : TipoEnvio.values()) {
-            List<Pedido> delTipo = pedidos.stream().filter(p -> p.envio() == envio).toList();
+            ConteoPedidos grupo = resumen.stream().filter(f -> envio.name().equals(f.envio()))
+                    .findFirst().orElse(SIN_PEDIDOS);
             Row row = hoja.createRow(r++);
             row.createCell(0).setCellValue(envio.etiqueta());
-            row.createCell(1).setCellValue(delTipo.size());
-            row.createCell(3).setCellValue(delTipo.stream().map(Pedido::monto)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue());
+            row.createCell(1).setCellValue(grupo.cantidad());
+            row.createCell(3).setCellValue(grupo.monto().doubleValue());
             estiloFila(row, est.detalle, 4);
             row.getCell(1).setCellStyle(est.entero);
             row.getCell(3).setCellStyle(est.moneda);
@@ -342,12 +337,6 @@ public class ReporteModelo {
     /* ------------------------------------------------------------------ */
     /* Utilidades de maquetado                                            */
     /* ------------------------------------------------------------------ */
-
-    private List<Pedido> filtrar(PeriodoReporte periodo, EstadoPedido estado) {
-        return pedidos.listarPorPeriodo(periodo.desde(), periodo.hasta()).stream()
-                .filter(p -> estado == null || p.estado() == estado)
-                .toList();
-    }
 
     private int cabecera(Sheet hoja, Estilos est, String titulo, PeriodoReporte periodo, String descripcion) {
         hoja.createRow(0).createCell(0).setCellValue(EMPRESA);
@@ -375,11 +364,11 @@ public class ReporteModelo {
         return 6;
     }
 
-    private int filtros(Sheet hoja, Estilos est, int fila, List<Pedido> pedidos) {
-        BigDecimal total = pedidos.stream().map(Pedido::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private int filtros(Sheet hoja, Estilos est, int fila, TotalesPeriodo totales) {
+        BigDecimal total = totales.monto();
         Row row = hoja.createRow(fila);
         row.createCell(0).setCellValue("Registros del periodo");
-        row.createCell(2).setCellValue(pedidos.size());
+        row.createCell(2).setCellValue(totales.cantidad());
         row.createCell(4).setCellValue("Monto total (S/)");
         row.createCell(6).setCellValue(total.doubleValue());
         estiloFila(row, est.resumen, 7);

@@ -8,7 +8,6 @@ import com.homeolive.correo.MensajeCorreo;
 import com.homeolive.correo.ResultadoEnvio;
 import com.homeolive.correo.ServicioCorreo;
 import com.homeolive.dao.CatalogoDao;
-import com.homeolive.dao.PedidoDao;
 import com.homeolive.dao.UsuarioDao;
 import com.homeolive.modelo.PedidoModelo;
 import com.homeolive.modelo.SolicitudPedido;
@@ -81,7 +80,6 @@ class SavepointsPostgresTest {
     @Autowired private PedidoModelo pedidos;
     @MockitoBean(enforceOverride = true) private ServicioCorreo correo;
     @MockitoSpyBean private NamedParameterJdbcTemplate jdbcConNombres;
-    @MockitoSpyBean private PedidoDao pedidoDao;
 
     @BeforeEach
     void simularCorreo() {
@@ -278,18 +276,40 @@ class SavepointsPostgresTest {
     }
 
     @Test
-    void pedidoReintentaConOtroNumeroTrasUnDuplicadoReal() {
+    void lasSecuenciasNoReutilizanLosNumerosDeUnPedidoEliminado() {
         long presentacion = crearPresentacion("Pedidos");
         var solicitud = new SolicitudPedido("Rosa Martinez", "72541863", "987654321", "Lima", "Motorizado",
                 true, List.of(new SolicitudPedido.Linea(presentacion, "Pedidos", 1)));
         var primero = pedidos.registrar(solicitud);
-        clearInvocations(pedidoDao);
-        // Se fuerza una lectura obsoleta una sola vez y se conserva el INSERT real.
-        doReturn(primero.codigo()).doCallRealMethod().when(pedidoDao).siguienteCodigoPedido();
+        pedidos.eliminar(primero.id());
         var segundo = pedidos.registrar(solicitud);
-        verify(pedidoDao, times(2)).siguienteCodigoPedido();
-        assertThat(segundo.codigo()).isNotEqualTo(primero.codigo());
-        assertThat(pedidos.obtener(segundo.id()).codigo()).isEqualTo(segundo.codigo());
+        assertThat(Long.parseLong(segundo.codigo().substring(4)))
+                .isGreaterThan(Long.parseLong(primero.codigo().substring(4)));
+        assertThat(Long.parseLong(segundo.venta().substring(4)))
+                .isGreaterThan(Long.parseLong(primero.venta().substring(4)));
+    }
+
+    @Test
+    void laMigracionRespetaLosCodigosHistoricosYElAvanceDeLasSecuencias() throws Exception {
+        long presentacion = crearPresentacion("Migracion");
+        var solicitud = new SolicitudPedido("Rosa Martinez", "72541864", "987654321", "Lima", "Motorizado",
+                true, List.of(new SolicitudPedido.Linea(presentacion, "Migracion", 1)));
+        var antiguo = pedidos.registrar(solicitud);
+        long sufijoPedido = Long.parseLong(antiguo.codigo().substring(4)) + 50;
+        long sufijoVenta = Long.parseLong(antiguo.venta().substring(4)) + 50;
+        jdbc.update("UPDATE pedido_verificado SET codigo_pedido = ?, codigo_venta = ? WHERE id_pedido = ?",
+                "PED-" + sufijoPedido, "VEN-" + sufijoVenta, antiguo.id());
+
+        com.homeolive.pruebas.PostgresDePrueba.aplicarMigracion("08-secuencias-pedido.psql");
+        var nuevo = pedidos.registrar(solicitud);
+        assertThat(nuevo.codigo()).isEqualTo("PED-" + (sufijoPedido + 1));
+        assertThat(nuevo.venta()).isEqualTo("VEN-" + (sufijoVenta + 1));
+        pedidos.eliminar(nuevo.id());
+
+        com.homeolive.pruebas.PostgresDePrueba.aplicarMigracion("08-secuencias-pedido.psql");
+        var siguiente = pedidos.registrar(solicitud);
+        assertThat(siguiente.codigo()).isEqualTo("PED-" + (sufijoPedido + 2));
+        assertThat(siguiente.venta()).isEqualTo("VEN-" + (sufijoVenta + 2));
     }
 
     private UsuarioSesion crearUsuario(String nombre, String dni, String direccion) {

@@ -2,56 +2,59 @@ package com.homeolive.dao;
 
 import com.homeolive.modelo.EstadoPedido;
 import com.homeolive.modelo.NuevoPedido;
+import com.homeolive.modelo.Pagina;
 import com.homeolive.modelo.Pedido;
+import com.homeolive.modelo.ResumenPanel;
 import com.homeolive.modelo.TipoEnvio;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
-/** Acceso a datos de PEDIDO_VERIFICADO y DETALLE_PEDIDO. */
 public interface PedidoDao {
 
-    /** Inserta el pedido con sus ítems y devuelve su id. */
     long insertar(NuevoPedido pedido);
 
     Optional<Pedido> buscarPorId(long id);
-
-    /** Todos los pedidos, del más reciente al más antiguo. */
-    List<Pedido> listar();
 
     List<Pedido> listarPorEstado(EstadoPedido estado);
 
     List<Pedido> listarPorCliente(long idCliente);
 
-    /** Pedidos registrados entre ambas fechas, inclusive. */
     List<Pedido> listarPorPeriodo(LocalDate desde, LocalDate hasta);
 
-    /** Los últimos pedidos con movimiento (por fecha de último cambio de estado). */
     List<Pedido> listarRecientes(int limite);
 
-    /**
-     * Cambia el estado solo si el pedido sigue en el estado {@code desde}. Devuelve {@code false} si
-     * otro usuario ya lo había cambiado (evita transiciones duplicadas).
-     */
-    boolean cambiarEstado(long id, EstadoPedido desde, EstadoPedido hacia, LocalDateTime cuando);
+    boolean cambiarEstado(long id, EstadoPedido desde, EstadoPedido hacia, LocalDateTime cuando, long version);
 
     boolean actualizarAdmin(long id, long idCliente, String ubicacion, TipoEnvio envio, EstadoPedido estado,
-                            LocalDateTime fechaActualizacion);
+                            LocalDateTime fechaActualizacion, long version);
+
+    boolean marcarPorConfirmar(long id, TipoEnvio courier, LocalDateTime cuando, long version);
 
     boolean eliminar(long id);
 
     int contarPorCliente(long idCliente);
 
-    Map<EstadoPedido, Integer> contarPorEstado();
+    ResumenPanel resumenPanel(LocalDate hoy);
 
-    int contarEntregadosEntre(LocalDateTime desde, LocalDateTime hasta);
+    Pagina<Pedido> paginar(String filtro, long pagina);
 
-    /** Siguiente N° de pedido, p. ej. {@code PED-1049}. */
-    String siguienteCodigoPedido();
+    Pagina<Pedido> paginarPorCliente(long cliente, long pagina);
 
-    /** Siguiente N° de venta, p. ej. {@code VEN-5082}. */
-    String siguienteCodigoVenta();
+    Pagina<Pedido> paginarPorPeriodo(LocalDate desde, LocalDate hasta, String filtro, long pagina);
+
+    record TotalesPeriodo(long cantidad, BigDecimal monto) {}
+
+    TotalesPeriodo totalesPeriodo(LocalDate desde, LocalDate hasta);
+
+    record ConteoPedidos(String estado, String envio, long cantidad, long unidades, BigDecimal monto) {}
+
+    List<ConteoPedidos> resumirPedidos(LocalDate desde, LocalDate hasta);
+
+    record VentasCategoria(String categoria, long items, long unidades, BigDecimal monto) {}
+
+    List<VentasCategoria> resumirVentasPorCategoria(LocalDate desde, LocalDate hasta);
 }

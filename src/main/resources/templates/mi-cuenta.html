@@ -22,11 +22,11 @@
     </dl>
     <section class="cuenta-verificacion fields-grid" th:unless="${cuenta.verificadoEn()}">
       <h3>Verificar correo</h3>
-      <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/enviar}">
+      <form class="fields-grid cuenta-form cuenta-acciones" method="post" th:action="@{/mi-cuenta/verificar/enviar}">
         <input th:replace="~{fragments/csrf :: campo}"/>
         <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaVerificacion()}" th:text="${cuenta.verificacionPendiente() ? 'Reenviar código' : 'Enviar código'}">Enviar código</button>
       </form>
-      <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/verificar/confirmar}" th:if="${cuenta.verificacionPendiente()}" data-confirmar-codigo="">
+      <form class="fields-grid cuenta-form cuenta-acciones" method="post" th:action="@{/mi-cuenta/verificar/confirmar}" th:if="${cuenta.verificacionPendiente()}" data-confirmar-codigo="">
         <input th:replace="~{fragments/csrf :: campo}"/>
         <div th:replace="~{fragments/codigo :: campo}"></div>
         <button type="submit" class="button button-primary">Verificar código</button>
@@ -36,7 +36,7 @@
 
   <article class="card form-card cuenta-card fields-grid">
     <h2>Cambiar correo</h2>
-    <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/correo/enviar}">
+    <form class="fields-grid cuenta-form cuenta-acciones" method="post" th:action="@{/mi-cuenta/correo/enviar}">
       <input th:replace="~{fragments/csrf :: campo}"/>
       <label class="field"><span>Contraseña actual</span>
         <input type="password" name="actual" autocomplete="current-password" required="required"/>
@@ -46,7 +46,7 @@
       </label>
       <button type="submit" class="button button-primary" th:data-espera="${cuenta.esperaCambio()}">Enviar código</button>
     </form>
-    <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/correo/confirmar}" th:if="${cuenta.cambioPendiente()}" data-confirmar-codigo="">
+    <form class="fields-grid cuenta-form cuenta-acciones" method="post" th:action="@{/mi-cuenta/correo/confirmar}" th:if="${cuenta.cambioPendiente()}" data-confirmar-codigo="">
       <input th:replace="~{fragments/csrf :: campo}"/>
       <div th:replace="~{fragments/codigo :: campo}"></div>
       <button type="submit" class="button button-primary">Confirmar nuevo correo</button>
@@ -55,7 +55,7 @@
 
   <article class="card form-card cuenta-card fields-grid">
     <h2>Cambiar contraseña</h2>
-    <form class="fields-grid cuenta-form" method="post" th:action="@{/mi-cuenta/clave}">
+    <form class="fields-grid cuenta-form cuenta-acciones" method="post" th:action="@{/mi-cuenta/clave}">
       <input th:replace="~{fragments/csrf :: campo}"/>
       <label class="field"><span>Contraseña actual</span>
         <input type="password" name="actual" autocomplete="current-password" required="required"/>

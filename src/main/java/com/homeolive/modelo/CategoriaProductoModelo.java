@@ -34,12 +34,18 @@ public class CategoriaProductoModelo {
     public List<CategoriaProductoVista> listar(String filtro) {
         Map<Long, Integer> productos = categorias.productosPorCategoria();
         Map<Long, Integer> conPresentaciones = presentaciones.contarActivasPorCategoria();
-        String texto = filtro == null ? "" : filtro.trim().toLowerCase(Locale.ROOT);
-        return categorias.listarTodas().stream()
+        List<CategoriaProductoVista> activas = categorias.listarTodas().stream()
                 .filter(CategoriaProducto::activa)
-                .filter(c -> texto.isEmpty() || c.nombre().toLowerCase(Locale.ROOT).contains(texto))
                 .map(c -> new CategoriaProductoVista(c.id(), c.nombre(),
                         productos.getOrDefault(c.id(), 0), conPresentaciones.getOrDefault(c.id(), 0)))
+                .toList();
+        return filtrar(activas, filtro);
+    }
+
+    public List<CategoriaProductoVista> filtrar(List<CategoriaProductoVista> activas, String filtro) {
+        String texto = filtro == null ? "" : filtro.trim().toLowerCase(Locale.ROOT);
+        return texto.isEmpty() ? activas : activas.stream()
+                .filter(c -> c.nombre().toLowerCase(Locale.ROOT).contains(texto))
                 .toList();
     }
 

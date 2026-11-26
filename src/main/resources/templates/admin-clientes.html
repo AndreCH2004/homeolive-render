@@ -8,7 +8,10 @@
 
   <section class="card">
     <div class="table-toolbar">
-      <div th:replace="~{fragments/componentes :: buscador('tabla-clientes')}"></div>
+      <form class="filtro-tabla" method="get" th:action="@{/admin-clientes}">
+        <div th:replace="~{fragments/componentes :: busquedaServidor}"></div>
+        <button type="submit" class="button button-secondary">Buscar</button>
+      </form>
       <button type="button" class="button button-primary"
               th:attr="data-modal-abrir='modal-cliente',data-titulo='Crear nuevo cliente',data-boton='Crear cliente'">
         <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>
@@ -19,7 +22,7 @@
     <div class="table-wrap">
       <table id="tabla-clientes">
         <thead>
-        <tr><th>Cliente</th><th>DNI</th><th>Teléfono</th><th>Ubicación</th><th>Acciones</th></tr>
+        <tr><th>Cliente</th><th>DNI</th><th>Teléfono</th><th>Ubicación</th><th class="columna-acciones">Acciones</th></tr>
         </thead>
         <tbody>
         <tr th:each="c : ${clientes}">
@@ -32,7 +35,7 @@
           <td th:text="${c.dni()}">72541863</td>
           <td th:text="${c.telefono()}">987 654 321</td>
           <td th:text="${c.ubicacion()}">Lima</td>
-          <td>
+          <td class="columna-acciones">
             <div class="row-actions">
               <button type="button" aria-label="Editar"
                       th:attr="data-modal-abrir='modal-cliente',data-titulo='Editar cliente',data-boton='Guardar cambios',data-id=${c.id()},data-nombre=${c.nombre()},data-dni=${c.dni()},data-telefono=${c.telefono()},data-ubicacion=${c.ubicacion()}">
@@ -48,8 +51,17 @@
             </div>
           </td>
         </tr>
+        <th:block th:if="${clientes.isEmpty()}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(5, 'No hay clientes para mostrar.')}"></tr>
+        </th:block>
         </tbody>
       </table>
+    </div>
+    <nav th:replace="~{fragments/componentes :: paginador(
+        @{/admin-clientes(pagina=${pagina.numero() - 1},q=${filtro})},
+        @{/admin-clientes(pagina=${pagina.numero() + 1},q=${filtro})})}"></nav>
+    <div class="table-footer">
+      <span th:text="|${pagina.total()} clientes|">Clientes</span>
     </div>
   </section>
 

@@ -23,7 +23,15 @@ public record Pedido(
         LocalDateTime fechaRegistro,
         LocalDateTime fechaActualizacion,
         List<ItemPedido> items,
-        String idCourier) {
+        String idCourier,
+        long version) {
+
+    public Pedido(long id, String codigo, String venta, Cliente cliente, String ubicacion, TipoEnvio envio,
+                  EstadoPedido estado, BigDecimal monto, LocalDateTime fechaRegistro,
+                  LocalDateTime fechaActualizacion, List<ItemPedido> items, String idCourier) {
+        this(id, codigo, venta, cliente, ubicacion, envio, estado, monto, fechaRegistro,
+                fechaActualizacion, items, idCourier, 0);
+    }
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("dd MMM, HH:mm", new Locale("es", "PE"));

@@ -75,12 +75,16 @@ public class InventarioDaoJdbc {
                 """, tipo, cantidad, motivo, pedido, usuario, medicina);
     }
 
-    public void revertirPedido(long pedido, Long usuario) {
+    public void revertirPedido(long pedido, Long usuario, Long version) {
         // Bloquea el pedido hasta que se elimine para que dos eliminaciones no reviertan la misma salida.
         var existente = jdbc.queryForList(
-                "SELECT id_pedido FROM pedido_verificado WHERE id_pedido = ? FOR UPDATE", Long.class, pedido);
+                "SELECT version FROM pedido_verificado WHERE id_pedido = ? FOR UPDATE", Long.class, pedido);
         if (existente.isEmpty()) {
             throw new ReglaNegocioException("El pedido solicitado no existe.");
+        }
+        if (version != null && !version.equals(existente.get(0))) {
+            throw new ReglaNegocioException(
+                    "El pedido cambió antes de eliminarlo. Actualiza la pantalla e inténtalo nuevamente.");
         }
         var salidas = jdbc.query("""
                 SELECT id_medicina_talonario, cantidad FROM movimiento_inventario

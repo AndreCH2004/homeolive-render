@@ -33,12 +33,13 @@ public class CategoriasPresentacionesController {
     @GetMapping(RUTA)
     public String listar(@RequestParam(name = "q", required = false) String filtro, Model model) {
         model.addAttribute("vista", Vista.CATEGORIAS_PRESENTACIONES);
-        model.addAttribute("categorias", categorias.listar(filtro));
+        var todas = categorias.listar(null);
+        model.addAttribute("categorias", categorias.filtrar(todas, filtro));
         model.addAttribute("filtro", filtro == null ? "" : filtro);
-        model.addAttribute("totalCategorias", categorias.total());
+        model.addAttribute("totalCategorias", todas.size());
         model.addAttribute("totalProductos", categorias.totalProductos());
         model.addAttribute("presentaciones", presentaciones.listar());
-        model.addAttribute("categoriasActivas", categorias.listar(null));
+        model.addAttribute("categoriasActivas", todas);
         model.addAttribute("unidades", PresentacionModelo.UNIDADES.stream().sorted().toList());
         return "categorias-presentaciones";
     }

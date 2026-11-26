@@ -16,7 +16,7 @@
     <div class="table-wrap">
       <table id="tabla-empleados">
         <thead>
-        <tr><th>Empleado</th><th>DNI</th><th>Teléfono</th><th>Cargo</th><th>Cuenta</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>
+        <tr><th>Empleado</th><th>DNI</th><th>Teléfono</th><th>Cargo</th><th>Cuenta</th><th>Rol</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr>
         </thead>
         <tbody>
         <tr th:each="e : ${empleados}">
@@ -33,7 +33,7 @@
             <div th:text="${e.empleadoActivo() ? 'Empleado activo' : 'Empleado inactivo'}"></div>
             <div th:if="${e.idUsuario() != null}" th:text="${e.usuarioActivo() ? 'Cuenta activa' : 'Cuenta inactiva'}"></div>
           </td>
-          <td>
+          <td class="columna-acciones">
             <div class="row-actions">
               <button type="button" aria-label="Editar"
                       th:attr="data-modal-abrir=${e.idUsuario() == null ? 'modal-empleado-sin-cuenta' : 'modal-empleado-editar'},
@@ -54,6 +54,9 @@
             </div>
           </td>
         </tr>
+        <th:block th:if="${empleados.isEmpty()}">
+          <tr th:replace="~{fragments/componentes :: filaVacia(8, 'No hay empleados para mostrar.')}"></tr>
+        </th:block>
         </tbody>
       </table>
     </div>

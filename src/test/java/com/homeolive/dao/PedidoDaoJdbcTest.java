@@ -14,7 +14,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -83,8 +82,8 @@ class PedidoDaoJdbcTest {
                 LocalDateTime.of(2026, 10, 22, 9, 0));
         LocalDateTime ahora = LocalDateTime.of(2026, 10, 22, 10, 0);
 
-        assertThat(pedidos.cambiarEstado(id, EstadoPedido.EN_PREPARACION, EstadoPedido.LISTO_PARA_ENVIO, ahora)).isTrue();
-        assertThat(pedidos.cambiarEstado(id, EstadoPedido.EN_PREPARACION, EstadoPedido.LISTO_PARA_ENVIO, ahora)).isFalse();
+        assertThat(pedidos.cambiarEstado(id, EstadoPedido.EN_PREPARACION, EstadoPedido.LISTO_PARA_ENVIO, ahora, 0)).isTrue();
+        assertThat(pedidos.cambiarEstado(id, EstadoPedido.EN_PREPARACION, EstadoPedido.LISTO_PARA_ENVIO, ahora, 0)).isFalse();
         Pedido p = pedidos.buscarPorId(id).orElseThrow();
         assertThat(p.estado()).isEqualTo(EstadoPedido.LISTO_PARA_ENVIO);
         assertThat(p.fechaActualizacion()).isEqualTo(ahora);
@@ -100,9 +99,15 @@ class PedidoDaoJdbcTest {
         List<String> codigos = enPreparacion.stream().map(Pedido::codigo).toList();
         assertThat(codigos.indexOf("PED-2004")).isLessThan(codigos.indexOf("PED-2003"));
 
-        Map<EstadoPedido, Integer> conteo = pedidos.contarPorEstado();
-        assertThat(conteo.get(EstadoPedido.LISTO_PARA_ENVIO)).isGreaterThanOrEqualTo(1);
-        assertThat(conteo).containsKeys(EstadoPedido.values());
+        LocalDate hoy = LocalDate.of(2026, 10, 22);
+        guardar("PED-2011", "VEN-6011", TipoEnvio.MOTORIZADO, "Lima", EstadoPedido.ENTREGADO, hoy.atStartOfDay());
+        guardar("PED-2012", "VEN-6012", TipoEnvio.MOTORIZADO, "Lima", EstadoPedido.ENTREGADO,
+                hoy.plusDays(1).atStartOfDay());
+        ResumenPanel conteo = pedidos.resumenPanel(hoy);
+        assertThat(conteo.listoParaEnvio()).isEqualTo(1);
+        assertThat(conteo.enPreparacion()).isEqualTo(2);
+        assertThat(conteo.porConfirmar()).isZero();
+        assertThat(conteo.entregadosHoy()).isEqualTo(1);
     }
 
     @Test
@@ -137,10 +142,70 @@ class PedidoDaoJdbcTest {
     }
 
     @Test
-    void losCodigosSiguientesContinuanDespuesDelMayorExistente() {
-        guardar("PED-3001", "VEN-7001", TipoEnvio.MOTORIZADO, "Lima", EstadoPedido.EN_PREPARACION, LocalDateTime.of(2026, 10, 22, 9, 0));
-        assertThat(pedidos.siguienteCodigoPedido()).isEqualTo("PED-3002");
-        assertThat(pedidos.siguienteCodigoVenta()).isEqualTo("VEN-7002");
+    void unaEdicionObsoletaNoRevierteElEstadoNiElCourier() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 10, 22, 9, 0);
+        long id = guardar("PED-2013", "VEN-6013", TipoEnvio.OLVA, "Lima",
+                EstadoPedido.LISTO_PARA_ENVIO, ahora);
+        long version = pedidos.buscarPorId(id).orElseThrow().version();
+        assertThat(pedidos.marcarPorConfirmar(id, TipoEnvio.SHALOM, ahora, version)).isTrue();
+        assertThat(pedidos.actualizarAdmin(id, idCliente, "Provincia", TipoEnvio.OLVA,
+                EstadoPedido.LISTO_PARA_ENVIO, ahora, version)).isFalse();
+        assertThat(pedidos.marcarPorConfirmar(id, TipoEnvio.OLVA, ahora, version)).isFalse();
+        Pedido vigente = pedidos.buscarPorId(id).orElseThrow();
+        assertThat(vigente.estado()).isEqualTo(EstadoPedido.POR_CONFIRMAR);
+        assertThat(vigente.envio()).isEqualTo(TipoEnvio.SHALOM);
+        assertThat(vigente.ubicacion()).isEqualTo("Lima");
+    }
+
+    @Test
+    void editarSinCambiarDeEstadoInvalidaOtraEdicionDelMismoPedido() {
+        LocalDateTime fecha = LocalDateTime.of(2026, 10, 22, 9, 0);
+        long id = guardar("PED-2014", "VEN-6014", TipoEnvio.OLVA, "Lima", EstadoPedido.ENTREGADO, fecha);
+        long version = pedidos.buscarPorId(id).orElseThrow().version();
+        assertThat(pedidos.actualizarAdmin(id, idCliente, "Provincia", TipoEnvio.OLVA,
+                EstadoPedido.ENTREGADO, fecha, version)).isTrue();
+        assertThat(pedidos.actualizarAdmin(id, idCliente, "Lima", TipoEnvio.OLVA,
+                EstadoPedido.ENTREGADO, fecha, version)).isFalse();
+        assertThat(pedidos.buscarPorId(id).orElseThrow().fechaActualizacion()).isEqualTo(fecha);
+    }
+
+    @Test
+    void paginaConOrdenEstableYCalculaTotalesDelPeriodoCompleto() {
+        LocalDate dia = LocalDate.of(2026, 3, 1);
+        for (int i = 1; i <= 27; i++) {
+            guardar("PED-" + (3100 + i), "VEN-" + (7100 + i), TipoEnvio.OLVA, "Lima",
+                    EstadoPedido.EN_PREPARACION, dia.atStartOfDay());
+        }
+        var primera = pedidos.paginarPorPeriodo(dia, dia, "MARÍA", 1);
+        var segunda = pedidos.paginarPorPeriodo(dia, dia, "MARÍA", 2);
+        assertThat(primera.total()).isEqualTo(27);
+        assertThat(primera.filas()).hasSize(25);
+        assertThat(segunda.filas()).extracting(Pedido::codigo).containsExactly("PED-3102", "PED-3101");
+        assertThat(pedidos.paginar("PED-3101", 999).filas()).extracting(Pedido::codigo).containsExactly("PED-3101");
+        var totales = pedidos.totalesPeriodo(dia, dia);
+        assertThat(totales.cantidad()).isEqualTo(27);
+        var monto = item.subtotal().multiply(java.math.BigDecimal.valueOf(27));
+        assertThat(totales.monto()).isEqualByComparingTo(monto);
+        var grupo = pedidos.resumirPedidos(dia, dia).stream()
+                .filter(f -> "EN_PREPARACION".equals(f.estado())).findFirst().orElseThrow();
+        assertThat(grupo.cantidad()).isEqualTo(27);
+        assertThat(grupo.unidades()).isEqualTo(54);
+        assertThat(grupo.monto()).isEqualByComparingTo(monto);
+        assertThat(pedidos.resumirVentasPorCategoria(dia, dia))
+                .containsExactly(new PedidoDao.VentasCategoria(item.categoria(), 27, 54, monto),
+                        new PedidoDao.VentasCategoria(null, 27, 54, monto));
+    }
+
+    @Test
+    void elFiltroDeClientesCoincideEnTodasLasPaginas() {
+        for (int i = 1; i <= 26; i++) {
+            clientes.insertar(new DatosCliente("Cliente de página " + i, String.format("9000%04d", i),
+                    "987 654 321", "Lima"));
+        }
+        assertThat(clientes.paginar("página", 1).filas()).hasSize(25);
+        var segunda = clientes.paginar("página", 2);
+        assertThat(segunda.total()).isEqualTo(26);
+        assertThat(segunda.filas()).hasSize(1);
     }
 
     @Test

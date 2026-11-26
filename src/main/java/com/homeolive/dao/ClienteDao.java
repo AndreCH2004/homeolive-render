@@ -1,6 +1,7 @@
 package com.homeolive.dao;
 
 import com.homeolive.modelo.Cliente;
+import com.homeolive.modelo.Pagina;
 import com.homeolive.modelo.DatosCliente;
 
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.Optional;
 public interface ClienteDao {
 
     List<Cliente> listar();
+
+    Pagina<Cliente> paginar(String filtro, long pagina);
 
     Optional<Cliente> buscarPorId(long id);
 

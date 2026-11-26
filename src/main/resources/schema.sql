@@ -54,6 +54,7 @@ CREATE TABLE pedido_verificado (
                                    id_cliente           INT           NOT NULL,
                                    fecha_verificacion   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP NOT NULL,
                                    fecha_actualizacion  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP NOT NULL,   -- [+] último cambio de estado
+                                   version             BIGINT      NOT NULL DEFAULT 0,
                                    monto_pago           DECIMAL(10,2) NOT NULL,
                                    ubicacion_entrega    VARCHAR(10)   NOT NULL,                   -- [+] Lima / Provincia
                                    tipo_envio           VARCHAR(12)   NOT NULL,                   -- [+] MOTORIZADO / OLVA / SHALOM
@@ -67,6 +68,17 @@ CREATE TABLE pedido_verificado (
                                    CONSTRAINT ck_pedido_provincia_courier CHECK (NOT (ubicacion_entrega = 'Provincia' AND tipo_envio = 'MOTORIZADO')),
                                    CONSTRAINT ck_pedido_estado CHECK (estado IN ('EN_PREPARACION', 'LISTO_PARA_ENVIO', 'POR_CONFIRMAR', 'ENTREGADO'))
 );
+CREATE SEQUENCE IF NOT EXISTS seq_codigo_pedido START WITH 1001;
+CREATE SEQUENCE IF NOT EXISTS seq_codigo_venta START WITH 5001;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'homeolive_app') THEN
+        GRANT USAGE, SELECT, UPDATE ON SEQUENCE seq_codigo_pedido, seq_codigo_venta TO homeolive_app;
+    END IF;
+END;
+$$;
+
 CREATE INDEX idx_pedido_cliente ON pedido_verificado (id_cliente);
 CREATE INDEX idx_pedido_estado ON pedido_verificado (estado);
 CREATE INDEX idx_pedido_fecha ON pedido_verificado (fecha_verificacion);

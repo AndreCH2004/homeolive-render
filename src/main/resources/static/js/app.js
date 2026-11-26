@@ -156,12 +156,13 @@
       $$('[data-slot="' + clave + '"]', modal).forEach(function (el) { el.textContent = valor; });
     });
     var editando = !!boton.dataset.id;
-    $$('[data-solo-crear]', modal).forEach(function (el) { el.style.display = editando ? 'none' : ''; });
-    $$('[data-solo-editar]', modal).forEach(function (el) { el.style.display = editando ? '' : 'none'; });
+    $$('[data-solo-crear]', modal).forEach(function (el) { el.hidden = editando; });
+    $$('[data-solo-editar]', modal).forEach(function (el) { el.hidden = !editando; });
     var ubicacion = $('[name="ubicacion"]', modal);
     if (ubicacion) { ubicacion.dispatchEvent(new Event('change')); }
     modal.hidden = false;
-    var primero = $('input:not([readonly]):not([type="checkbox"]), select', modal);
+    var primero = $$('input:not([readonly]):not([type="checkbox"]):not([type="hidden"]), select', modal)
+      .find(function (campo) { return !campo.closest('[hidden]'); });
     if (primero) { primero.focus(); }
   }
   function cerrarModal(modal) { modal.hidden = true; }
@@ -221,6 +222,7 @@
     select.addEventListener('change', function () {
       var url = new URL(window.location.href);
       url.searchParams.set(select.getAttribute('data-navegar'), select.value);
+      url.searchParams.delete('pagina');
       window.location.href = url.toString();
     });
   });

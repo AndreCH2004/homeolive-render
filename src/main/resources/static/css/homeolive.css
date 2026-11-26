@@ -334,3 +334,30 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
   display: flex;
   justify-content: center;
 }
+
+/* Distribución compartida de formularios y tablas. */
+.sprite-iconos { position: absolute; }
+.campo-completo { grid-column: 1 / -1; }
+.nota-campo { margin: 0; }
+.summary-mark-azul { background: #43b8ee; }
+.summary-mark-verde { background: #2fa36b; }
+.summary-mark-violeta { background: #7759c7; }
+.table-toolbar, .section-heading, .section-title-row, .table-footer { flex-wrap: wrap; gap: 14px; }
+.filtro-tabla, .paginador { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.paginador { justify-content: flex-end; margin-top: 16px; }
+.export-form { justify-content: flex-start; width: 100%; }
+.export-form .search-box { flex: 1 1 230px; }
+.filtro-tabla .search-box { flex: 1 1 235px; }
+.formulario-seccion { margin-bottom: 18px; }
+.work-order, .shipment-card { display: flex; flex-direction: column; }
+.acciones-preparacion, .shipment-card > .button { margin-top: auto; }
+.acciones-preparacion .button { width: 100%; }
+.login-actions { display: grid; justify-items: start; }
+.cuenta-acciones > .button { justify-self: end; }
+.columna-numero, .columna-acciones { text-align: right; }
+.row-actions { justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 650px) {
+  .filtro-tabla .search-box, .export-form .search-box { flex: 1 1 100%; }
+  .paginador { justify-content: center; }
+  .cuenta-acciones > .button { justify-self: stretch; }
+}
