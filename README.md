@@ -46,6 +46,18 @@ sus propios datos ficticios entre pruebas. El primer arranque del servidor de
 pruebas usa los binarios del repositorio Maven local y no los descarga si ya
 están allí.
 
+Para medir tiempos de respuesta, arranca la aplicación contra una base local
+aislada (nunca contra producción), define la contraseña de una cuenta de prueba
+en `HOMEOLIVE_PRUEBAS_CLAVE` y ejecuta:
+
+```powershell
+.\despliegue\pruebas\rendimiento.ps1 -BASE_URL http://127.0.0.1:5555 -Usuario <cuenta_de_prueba> -N 30
+```
+
+El script inicia sesión con el token CSRF y muestra mínimo, p50, p95 y máximo
+por ruta, además del tamaño de respuesta y el uso de gzip. Los resultados de la
+última medición están en `despliegue/INFORME-MEJORAS.md`.
+
 ## Despliegue en Render
 
 1. Crea el servicio PostgreSQL y ejecuta con el propietario de la base `psql -X -f despliegue/sql/02-esquema-render.psql` apuntando a esa base. Aprovisiona una cuenta de aplicación con el script 03.
