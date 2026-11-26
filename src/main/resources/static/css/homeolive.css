@@ -66,7 +66,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .sidebar-profile strong { max-width: 150px; margin-bottom: 3px; font-size: 11px; }
 .sidebar-profile span { max-width: 150px; color: rgba(255,255,255,.58); font-size: 9px; }
 .nav-caption { margin: 0 12px 10px; color: rgba(255,255,255,.38); font-size: 8px; font-weight: 800; letter-spacing: .14em; }
-.sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+.sidebar nav { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
 .sidebar nav a, .logout-button { width: 100%; min-height: 43px; display: flex; align-items: center; gap: 12px; padding: 0 13px; color: rgba(255,255,255,.68); border: 0; border-radius: 9px; background: transparent; font-size: 11px; font-weight: 600; text-align: left; }
 .sidebar nav a span { overflow: hidden; text-overflow: ellipsis; }
 .sidebar nav a:hover, .sidebar nav a.nav-active { color: #fff; background: rgba(67,184,238,.17); }
@@ -273,7 +273,6 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
 .preparation-list > div.prep-done .prep-check { color: #fff; border-color: #2fa36b; background: #2fa36b; }
 .preparation-list > div:not(.prep-done) .prep-check svg { opacity: .25; }
 .login-error { margin: 0 0 4px; }
-.login-captcha { margin: -6px 0 22px; overflow-x: auto; }
 .inline-form { display: contents; }
 /* Cuenta y recuperación */
 .cuenta-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 980px; margin: 0 auto; align-items: stretch; }

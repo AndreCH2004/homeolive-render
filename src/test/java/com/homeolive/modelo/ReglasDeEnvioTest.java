@@ -22,9 +22,10 @@ class ReglasDeEnvioTest {
 
     @Test
     void lasAccionesQueCuelganDeUnaVistaPertenecenAEsaVista() {
-        assertThat(Vista.porRuta("/categorias-presentaciones/categorias/3/editar")).contains(Vista.CATEGORIAS_PRESENTACIONES);
-        assertThat(Vista.porRuta("/categorias-presentaciones/presentaciones/2/eliminar")).contains(Vista.CATEGORIAS_PRESENTACIONES);
-        assertThat(Vista.porRuta("/envios-pendientes/7/entregado")).contains(Vista.ENVIOS_PENDIENTES);
+        assertThat(Vista.porRuta("/categorias-presentaciones/categorias/{id}/editar")).contains(Vista.CATEGORIAS_PRESENTACIONES);
+        assertThat(Vista.porRuta("/categorias-presentaciones/presentaciones/{id}/eliminar")).contains(Vista.CATEGORIAS_PRESENTACIONES);
+        assertThat(Vista.porRuta("/envios-pendientes/{id}/entregado")).contains(Vista.ENVIOS_PENDIENTES);
+        assertThat(Vista.porRuta("/admin-clientes/{id}/accion-nueva")).isEmpty();
         assertThat(Vista.porRuta("/admin-clientes")).contains(Vista.ADMIN_CLIENTES);
         assertThat(Vista.porRuta("/admin-clientesX")).isEmpty();
         assertThat(Vista.porRuta("/catalogo")).isEmpty();

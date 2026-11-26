@@ -1,8 +1,11 @@
 package com.homeolive.acceso;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public enum Rol {
@@ -22,7 +25,7 @@ public enum Rol {
     ADMINISTRADOR("Administrador", "administrador",
             Vista.INICIO, Vista.ADMIN_CLIENTES, Vista.ADMIN_PEDIDOS, Vista.CATEGORIAS_PRESENTACIONES,
             Vista.CLIENTES_PEDIDOS, Vista.RESUMEN_PEDIDOS, Vista.RESUMEN_VENTAS,
-            Vista.ENVIOS_PENDIENTES);
+            Vista.ENVIOS_PENDIENTES, Vista.REGISTRO_PEDIDOS, Vista.PEDIDOS_PENDIENTES);
 
     private final String etiqueta;
     private final String claveBd;
@@ -45,6 +48,13 @@ public enum Rol {
 
     public List<Vista> vistas() {
         return vistas;
+    }
+
+    public Map<String, List<Vista>> menu() {
+        if (this != ADMINISTRADOR) {
+            return Map.of("Menú principal", vistas);
+        }
+        return vistas.stream().collect(Collectors.groupingBy(Vista::grupo, LinkedHashMap::new, Collectors.toList()));
     }
 
     public boolean puede(Vista vista) {

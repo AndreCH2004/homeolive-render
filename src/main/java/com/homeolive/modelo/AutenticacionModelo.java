@@ -40,7 +40,7 @@ public class AutenticacionModelo {
         }
         Optional<Usuario> encontrado = usuarios.buscarPorUsernameOCorreo(id);
         String claveCuenta = encontrado.map(u -> u.username().toLowerCase(Locale.ROOT)).orElse(id);
-        if (intentos.estaBloqueado(claveCuenta)) {
+        if (intentos.estaBloqueado(claveCuenta, encontrado.isPresent())) {
             throw new ReglaNegocioException(MENSAJE_BLOQUEO);
         }
 
@@ -52,7 +52,7 @@ public class AutenticacionModelo {
             correcto = false;
         }
         if (!correcto) {
-            intentos.registrarFallo(claveCuenta);
+            intentos.registrarFallo(claveCuenta, encontrado.isPresent());
             throw new ReglaNegocioException(MENSAJE_GENERICO);
         }
 

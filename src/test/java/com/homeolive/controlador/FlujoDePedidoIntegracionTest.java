@@ -1,9 +1,11 @@
 package com.homeolive.controlador;
 
 import com.homeolive.acceso.Rol;
+import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.modelo.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -18,6 +20,23 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
 
     @Autowired private PedidoModelo pedidos;
     @Autowired private ClienteModelo clientes;
+    @Autowired private JdbcTemplate jdbc;
+
+    @Test
+    void elAdministradorCompletaElFlujoYElEnvioQuedaRegistradoConSuEmpleado() throws Exception {
+        MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
+        mvc.perform(registro(admin, "60000009", "Lima", "Motorizado"))
+                .andExpect(flash().attribute("mensaje", containsString("registrado correctamente")));
+        Pedido pedido = ultimoDe("60000009");
+        mvc.perform(post("/pedidos-pendientes/" + pedido.id() + "/listo").session(admin))
+                .andExpect(flash().attribute("mensaje", containsString("listo para envío")));
+        mvc.perform(post("/envios-pendientes/" + pedido.id() + "/entregado").session(admin)
+                        .param("clienteConfirmo", "on"))
+                .andExpect(flash().attribute("mensaje", containsString("entregado")));
+        assertThat(pedidos.obtener(pedido.id()).estado()).isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(jdbc.queryForObject("SELECT id_empleado FROM empaquetado WHERE id_pedido = ?", Long.class, pedido.id()))
+                .isEqualTo(UsuarioSesion.de(admin).idEmpleado());
+    }
 
     private MockHttpServletRequestBuilder registro(MockHttpSession sesion, String dni, String ubicacion, String envio) {
         return post("/registro-pedidos").session(sesion)

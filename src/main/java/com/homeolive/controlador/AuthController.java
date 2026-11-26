@@ -1,6 +1,5 @@
 package com.homeolive.controlador;
 
-import com.homeolive.acceso.CaptchaServicio;
 import com.homeolive.acceso.CsrfFiltro;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.modelo.AutenticacionModelo;
@@ -20,15 +19,12 @@ public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
-    static final String MENSAJE_CAPTCHA = "Confirma que no eres un robot e inténtalo de nuevo.";
     public static final String MENSAJE_EXPIRADA = "Tu sesión expiró. Vuelve a intentarlo.";
 
     private final AutenticacionModelo autenticacion;
-    private final CaptchaServicio captcha;
 
-    public AuthController(AutenticacionModelo autenticacion, CaptchaServicio captcha) {
+    public AuthController(AutenticacionModelo autenticacion) {
         this.autenticacion = autenticacion;
-        this.captcha = captcha;
     }
 
     @GetMapping("/login")
@@ -39,23 +35,13 @@ public class AuthController {
         if (request.getParameter("expirada") != null) {
             model.addAttribute("error", MENSAJE_EXPIRADA);
         }
-        datosCaptcha(model);
         return "login";
     }
 
     @PostMapping("/login")
     public String entrar(@RequestParam(name = "usuario", defaultValue = "") String usuario,
                          @RequestParam(name = "clave", defaultValue = "") String clave,
-                         @RequestParam(name = "g-recaptcha-response", defaultValue = "") String respuestaCaptcha,
                          HttpServletRequest request, Model model) {
-        // El captcha se comprueba antes que la contraseña y no cuenta como intento fallido del usuario.
-        if (!captcha.verificar(respuestaCaptcha, request.getRemoteAddr())) {
-            log.warn("Captcha no superado en el login para el usuario: {}", paraLog(usuario));
-            model.addAttribute("error", MENSAJE_CAPTCHA);
-            model.addAttribute("identificador", usuario);
-            datosCaptcha(model);
-            return "login";
-        }
         try {
             UsuarioSesion autenticado = autenticacion.autenticar(usuario, clave);
             // Se descarta la sesión anterior y se crea una nueva al autenticar (evita fijación de sesión).
@@ -72,7 +58,6 @@ public class AuthController {
             log.warn("Intento de login fallido para el usuario: {} ({})", paraLog(usuario), e.getMessage());
             model.addAttribute("error", e.getMessage());
             model.addAttribute("identificador", usuario);
-            datosCaptcha(model);
             return "login";
         }
     }
@@ -81,11 +66,6 @@ public class AuthController {
     private static String paraLog(String texto) {
         String limpio = texto == null ? "" : texto.replaceAll("[\\p{Cntrl}]", " ").trim();
         return limpio.length() > 60 ? limpio.substring(0, 60) + "…" : limpio;
-    }
-
-    private void datosCaptcha(Model model) {
-        model.addAttribute("captchaActivo", captcha.activo());
-        model.addAttribute("claveSitio", captcha.claveSitio());
     }
 
     @GetMapping("/logout")

@@ -1,5 +1,6 @@
 package com.homeolive.modelo;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -7,8 +8,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Limita los intentos fallidos de inicio de sesión por usuario: tras {@value #MAXIMO} fallos dentro de la
@@ -19,41 +20,86 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ControlIntentos {
 
     public static final int MAXIMO = 5;
+    static final int MAX_IDENTIFICADORES = 4096;
+    private static final int LONGITUD_MAX_IDENTIFICADOR = 200;
     private static final Duration VENTANA = Duration.ofMinutes(15);
 
     private final Clock reloj;
-    private final Map<String, Deque<Instant>> fallos = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Instant>> cuentas = new HashMap<>();
+    private final Map<String, Deque<Instant>> desconocidos = new HashMap<>();
 
     public ControlIntentos(Clock reloj) {
         this.reloj = reloj;
     }
 
     public boolean estaBloqueado(String usuario) {
-        Deque<Instant> lista = fallos.get(usuario);
-        if (lista == null) {
-            return false;
+        return estaBloqueado(usuario, true);
+    }
+
+    synchronized boolean estaBloqueado(String usuario, boolean cuentaExiste) {
+        Map<String, Deque<Instant>> fallos = cuentaExiste ? cuentas : desconocidos;
+        String clave = claveAcotada(usuario);
+        Instant limite = Instant.now(reloj).minus(VENTANA);
+        Deque<Instant> lista = fallos.get(clave);
+        if (lista != null) {
+            depurar(lista, limite);
+            if (!lista.isEmpty()) {
+                return lista.size() >= MAXIMO;
+            }
+            fallos.remove(clave);
         }
-        synchronized (lista) {
-            depurar(lista);
-            return lista.size() >= MAXIMO;
-        }
+        return fallos.size() >= MAX_IDENTIFICADORES;
     }
 
     public void registrarFallo(String usuario) {
-        Deque<Instant> lista = fallos.computeIfAbsent(usuario, k -> new ArrayDeque<>());
-        synchronized (lista) {
-            depurar(lista);
-            lista.addLast(Instant.now(reloj));
+        registrarFallo(usuario, true);
+    }
+
+    synchronized void registrarFallo(String usuario, boolean cuentaExiste) {
+        Map<String, Deque<Instant>> fallos = cuentaExiste ? cuentas : desconocidos;
+        String clave = claveAcotada(usuario);
+        Instant ahora = Instant.now(reloj);
+        Instant limite = ahora.minus(VENTANA);
+        Deque<Instant> lista = fallos.get(clave);
+        if (lista == null) {
+            // Se conservan los bloqueos vigentes hasta que expire su ventana.
+            if (fallos.size() >= MAX_IDENTIFICADORES) {
+                return;
+            }
+            lista = new ArrayDeque<>(MAXIMO);
+            fallos.put(clave, lista);
+        }
+        depurar(lista, limite);
+        if (lista.size() < MAXIMO) {
+            lista.addLast(ahora);
         }
     }
 
-    public void limpiar(String usuario) {
-        fallos.remove(usuario);
+    public synchronized void limpiar(String usuario) {
+        cuentas.remove(claveAcotada(usuario));
     }
 
-    private void depurar(Deque<Instant> lista) {
+    @Scheduled(fixedDelay = 60_000)
+    synchronized void limpiarExpirados() {
         Instant limite = Instant.now(reloj).minus(VENTANA);
-        while (!lista.isEmpty() && lista.peekFirst().isBefore(limite)) {
+        depurar(cuentas, limite);
+        depurar(desconocidos, limite);
+    }
+
+    private String claveAcotada(String usuario) {
+        // Los identificadores demasiado largos comparten una entrada de tamaño fijo.
+        return usuario.length() <= LONGITUD_MAX_IDENTIFICADOR ? usuario : null;
+    }
+
+    private void depurar(Map<String, Deque<Instant>> fallos, Instant limite) {
+        fallos.values().removeIf(lista -> {
+            depurar(lista, limite);
+            return lista.isEmpty();
+        });
+    }
+
+    private void depurar(Deque<Instant> lista, Instant limite) {
+        while (!lista.isEmpty() && !lista.peekFirst().isAfter(limite)) {
             lista.removeFirst();
         }
     }

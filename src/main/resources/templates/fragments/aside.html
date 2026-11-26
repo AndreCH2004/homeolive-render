@@ -16,14 +16,16 @@
   </div>
 
   <nav>
-    <p class="nav-caption">MENÚ PRINCIPAL</p>
-    <a th:each="v : ${usuario.rol().vistas()}"
-       th:href="@{${v.ruta()}}"
-       th:classappend="${v == activa} ? 'nav-active'"
-       th:title="${v.etiquetaMenu()}">
-      <svg th:replace="~{fragments/iconos :: icono(${v.icono()}, 18)}"></svg>
-      <span th:text="${v.etiquetaMenu()}">Inicio</span>
-    </a>
+    <th:block th:each="grupo : ${usuario.rol().menu()}">
+      <p class="nav-caption" th:text="${#strings.toUpperCase(grupo.key)}">MENÚ PRINCIPAL</p>
+      <a th:each="v : ${grupo.value}"
+         th:href="@{${v.ruta()}}"
+         th:classappend="${v == activa} ? 'nav-active'"
+         th:title="${v.etiquetaMenu()}">
+        <svg th:replace="~{fragments/iconos :: icono(${v.icono()}, 18)}"></svg>
+        <span th:text="${v.etiquetaMenu()}">Inicio</span>
+      </a>
+    </th:block>
   </nav>
 
   <form class="logout-form" method="post" th:action="@{/logout}">

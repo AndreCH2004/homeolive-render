@@ -6,10 +6,11 @@
   <title>Iniciar sesión · Homeolive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="crossorigin"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap"/>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap" media="print" onload="this.media='all'"/>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap"/></noscript>
   <link rel="stylesheet" th:href="@{/css/reset.css}"/>
   <link rel="stylesheet" th:href="@{/css/homeolive.css}"/>
-  <script th:if="${captchaActivo}" src="https://www.google.com/recaptcha/api.js" async="async" defer="defer"></script>
 </head>
 <body>
 <main class="login-page">
@@ -56,9 +57,6 @@
         </label>
       </div>
 
-      <div class="login-captcha" th:if="${captchaActivo}">
-        <div class="g-recaptcha" th:attr="data-sitekey=${claveSitio}"></div>
-      </div>
 
       <button type="submit" class="button button-primary login-button">
         Iniciar sesión

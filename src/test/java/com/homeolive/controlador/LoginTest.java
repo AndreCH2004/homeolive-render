@@ -9,9 +9,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.resource.ResourceUrlProvider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static com.homeolive.controlador.PeticionesConCsrf.post;
@@ -20,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LoginTest extends PruebaIntegracion {
 
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ResourceUrlProvider recursos;
     @Value("${homeolive.demo.password}") private String claveDemo;
 
     @Test
@@ -28,7 +31,22 @@ class LoginTest extends PruebaIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"usuario\"")))
                 .andExpect(content().string(containsString("name=\"clave\"")))
-                .andExpect(content().string(not(containsString("name=\"rol\""))));
+                .andExpect(content().string(not(containsString("name=\"rol\""))))
+                .andExpect(content().string(not(containsString("recaptcha"))))
+                .andExpect(content().string(not(matchesPattern(
+                        "(?is).*<script\\b[^>]*\\bsrc\\s*=\\s*['\"][^'\"]*google[^'\"]*['\"][^>]*>.*"))));
+    }
+
+    @Test
+    void losRecursosVersionadosYLasImagenesTienenCachePublicaConPlazosDistintos() throws Exception {
+        for (String ruta : new String[]{"/css/homeolive.css", "/js/app.js"}) {
+            String versionada = recursos.getForLookupPath(ruta);
+            assertThat(versionada).isNotNull().isNotEqualTo(ruta);
+            mvc.perform(get(versionada)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "max-age=31536000, public"));
+        }
+        mvc.perform(get("/img/curenci-logo.jpg")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=604800, public"));
     }
 
     @Test
