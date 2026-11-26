@@ -1,6 +1,7 @@
 package com.homeolive.modelo;
 
 import com.homeolive.dao.*;
+import com.homeolive.dao.jdbc.InventarioDaoJdbc;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,19 +40,24 @@ class PedidoModeloTest {
     @Mock private CatalogoDao catalogo;
     @Mock private EmpaquetadoDao empaquetado;
     @Mock private ClienteDao clienteDao;
+    @Mock private InventarioDaoJdbc inventario;
 
     private PedidoModelo modelo;
 
     @BeforeEach
     void preparar() {
         Clock reloj = Clock.fixed(Instant.parse("2026-10-22T15:00:00Z"), Zona.LIMA);
-        modelo = new PedidoModelo(pedidos, presentaciones, catalogo, empaquetado, new ClienteModelo(clienteDao, pedidos), reloj);
+        modelo = new PedidoModelo(pedidos, presentaciones, catalogo, empaquetado,
+                new ClienteModelo(clienteDao, pedidos), reloj, inventario);
 
         when(presentaciones.buscarPorId(2L)).thenReturn(Optional.of(FLORES_30));
         when(presentaciones.buscarPorId(99L)).thenReturn(Optional.empty());
         when(presentaciones.buscarPorId(3L)).thenReturn(Optional.of(
                 new Presentacion(3L, 1L, "Flores de Bach", 60, "ml", new BigDecimal("58.00"), false)));
         when(catalogo.obtenerOCrearMedicina(anyString(), eq(2L))).thenReturn(20L);
+        when(catalogo.permiteProductoDeCategoria(1L, 2L, "Flores de Bach")).thenReturn(true);
+        when(catalogo.buscarCombinacionVendible(eq(2L), argThat("Calma Kids"::equalsIgnoreCase)))
+                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(1, "Calma Kids", 2L, 20L)));
         when(clienteDao.buscarPorDni("72541863")).thenReturn(Optional.empty());
         when(clienteDao.insertar(any())).thenReturn(10L);
         when(pedidos.siguienteCodigoPedido()).thenReturn("PED-1049");
@@ -217,12 +223,20 @@ class PedidoModeloTest {
 
     @Test
     void dosProductosDistintosConLaMismaPresentacionSonItemsDistintos() {
-        when(catalogo.obtenerOCrearMedicina("Ansiedad", 2L)).thenReturn(21L);
+        when(catalogo.buscarCombinacionVendible(2L, "Ansiedad"))
+                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(2, "Ansiedad", 2L, 21L)));
         servicioConLinea(new SolicitudPedido.Linea(2L, "Calma Kids", 1), new SolicitudPedido.Linea(2L, "Ansiedad", 1));
         ArgumentCaptor<NuevoPedido> captura = ArgumentCaptor.forClass(NuevoPedido.class);
         verify(pedidos).insertar(captura.capture());
         assertThat(captura.getValue().items()).hasSize(2);
         assertThat(captura.getValue().monto()).isEqualByComparingTo("84.00");
+    }
+
+    @Test
+    void fusionaElNombreExplicitoYElImplicitoSinSuperarElLimite() {
+        assertThatThrownBy(() -> servicioConLinea(new SolicitudPedido.Linea(2L, "", 500),
+                new SolicitudPedido.Linea(2L, "Flores de Bach", 500))).hasMessageContaining("999");
+        verify(pedidos, never()).insertar(any());
     }
 
     private void servicioConLinea(SolicitudPedido.Linea... lineas) {

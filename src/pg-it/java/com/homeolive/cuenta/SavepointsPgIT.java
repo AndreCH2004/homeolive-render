@@ -109,10 +109,28 @@ class SavepointsPgIT {
     }
 
     @Test
+    void laMigracionDeCatalogoSePuedeAplicarDosVecesSobreLaInstalacionLimpia() {
+        assertThat(jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'movimiento_inventario'
+                """, String.class)).containsExactlyInAnyOrder("id", "id_medicina_talonario", "tipo", "cantidad",
+                "stock_resultante", "motivo", "id_pedido", "id_usuario", "creado_en");
+        assertThat(jdbc.queryForObject("""
+                SELECT delete_rule FROM information_schema.referential_constraints
+                WHERE constraint_name = 'movimiento_inventario_id_pedido_fkey'
+                """, String.class)).isEqualTo("SET NULL");
+        assertThat(jdbc.queryForObject("""
+                SELECT has_table_privilege('homeolive_app', 'movimiento_inventario', 'INSERT')
+                """, Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM movimiento_inventario", Long.class)).isZero();
+    }
+
+    @Test
     void laMigracionDeEmpleadosSePuedeAplicarDosVecesSobreLaInstalacionLimpia() {
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.columns
                 WHERE table_schema = 'public' AND column_name = 'activo'
+                  AND table_name IN ('empleado', 'usuario')
                   AND is_nullable = 'NO' AND column_default = 'true'
                 """, String.class)).containsExactlyInAnyOrder("empleado", "usuario");
         assertThat(jdbc.queryForList("""
@@ -276,7 +294,7 @@ class SavepointsPgIT {
     void pedidoReintentaConOtroNumeroTrasUnDuplicadoReal() {
         long presentacion = crearPresentacion("Pedidos");
         var solicitud = new SolicitudPedido("Rosa Martinez", "72541863", "987654321", "Lima", "Motorizado",
-                true, List.of(new SolicitudPedido.Linea(presentacion, "Producto de pedido", 1)));
+                true, List.of(new SolicitudPedido.Linea(presentacion, "Pedidos", 1)));
         var primero = pedidos.registrar(solicitud);
         clearInvocations(pedidoDao);
         // Se fuerza una lectura obsoleta una sola vez y se conserva el INSERT real.
@@ -345,7 +363,8 @@ class SavepointsPgIT {
                 sentencia.execute("CREATE ROLE homeolive_app LOGIN PASSWORD '" + CLAVE_BD_PRUEBA + "'");
                 // JDBC conserva BEGIN/COMMIT y los bloques DO. ON_ERROR_STOP equivale a propagar SQLException.
                 for (String archivo : List.of("02-esquema.sql", "05-cuenta.psql",
-                        "06-empleados-usuarios.psql", "06-empleados-usuarios.psql")) {
+                        "06-empleados-usuarios.psql", "06-empleados-usuarios.psql",
+                        "07-catalogo-inventario.psql", "07-catalogo-inventario.psql")) {
                     String sql = Files.readString(Path.of("despliegue", "sql", archivo))
                             .replaceFirst("(?m)^\\\\set ON_ERROR_STOP on\\R", "");
                     sentencia.execute(sql);

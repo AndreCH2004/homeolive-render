@@ -59,30 +59,41 @@
     vaciar(s, 'Selecciona categoría');
     arbol.forEach(function (c, i) { s.appendChild(opcion(String(i), c.nombre)); });
     if (arbol.length === 1) { s.selectedIndex = 1; }
+    poblarProductos(fila);
+  }
+  function poblarProductos(fila) {
+    var categoria = arbol[campo(fila, 'categoria').value];
+    var s = campo(fila, 'producto');
+    vaciar(s, categoria ? 'Selecciona producto' : 'Selecciona categoría');
+    if (categoria) {
+      categoria.productos.forEach(function (p) { s.appendChild(opcion(p.nombre, p.nombre)); });
+      if (categoria.productos.length === 1) { s.selectedIndex = 1; }
+    }
     poblarPresentaciones(fila);
   }
   function poblarPresentaciones(fila) {
     var categoria = arbol[campo(fila, 'categoria').value];
+    var nombre = campo(fila, 'producto').value;
+    var producto = categoria && categoria.productos.find(function (p) { return p.nombre === nombre; });
     var s = campo(fila, 'presentacion');
-    vaciar(s, categoria ? 'Selecciona presentación' : 'Selecciona categoría');
-    if (categoria) {
-      categoria.presentaciones.forEach(function (p) {
+    vaciar(s, producto ? 'Selecciona presentación' : 'Selecciona producto');
+    if (producto) {
+      producto.presentaciones.forEach(function (p) {
         s.appendChild(opcion(String(p.id), p.etiqueta + ' · S/. ' + Number(p.precio).toFixed(2)));
       });
-      if (categoria.presentaciones.length === 1) { s.selectedIndex = 1; }
+      if (producto.presentaciones.length === 1) { s.selectedIndex = 1; }
     }
   }
-  function seleccionarPresentacion(fila, idPresentacion) {
-    for (var c = 0; c < arbol.length; c++) {
-      for (var k = 0; k < arbol[c].presentaciones.length; k++) {
-        if (arbol[c].presentaciones[k].id === idPresentacion) {
-          campo(fila, 'categoria').value = String(c);
-          poblarPresentaciones(fila);
-          campo(fila, 'presentacion').value = String(idPresentacion);
-          return;
-        }
-      }
-    }
+  function seleccionarPresentacion(fila, idPresentacion, nombre) {
+    var indice = arbol.findIndex(function (c) {
+      return c.presentaciones.some(function (p) { return p.id === idPresentacion; });
+    });
+    if (indice < 0) { return; }
+    campo(fila, 'categoria').value = String(indice);
+    poblarProductos(fila);
+    if (nombre) { campo(fila, 'producto').value = nombre; }
+    poblarPresentaciones(fila);
+    campo(fila, 'presentacion').value = String(idPresentacion);
   }
 
   document.addEventListener('change', function (e) {
@@ -90,7 +101,8 @@
     if (!select || !arbol) { return; }
     var fila = select.closest('[data-fila-catalogo]');
     if (!fila) { return; }
-    if (select.dataset.campo === 'categoria') { poblarPresentaciones(fila); }
+    if (select.dataset.campo === 'categoria') { poblarProductos(fila); }
+    if (select.dataset.campo === 'producto') { poblarPresentaciones(fila); }
   });
 
   function repoblarFilasCatalogo(raiz) {
@@ -272,6 +284,7 @@
 
     formPedido.addEventListener('reset', function () {
       $$('.item-row', lista).slice(1).forEach(function (fila) { fila.remove(); });
+      window.setTimeout(function () { repoblarFilasCatalogo(formPedido); }, 0);
       actualizarItems();
     });
 
@@ -282,8 +295,7 @@
       try { previas = JSON.parse(formPedido.dataset.lineas || '[]'); } catch (e) { previas = []; }
       previas.forEach(function (linea, i) {
         var fila = i === 0 ? $('.item-row', lista) : agregarFila();
-        if (linea.id !== null) { seleccionarPresentacion(fila, linea.id); }
-        $('input[name="producto"]', fila).value = linea.producto || '';
+        if (linea.id !== null) { seleccionarPresentacion(fila, linea.id, linea.producto); }
         $('input[name="cantidad"]', fila).value = linea.cantidad > 0 ? linea.cantidad : 1;
       });
       actualizarItems();

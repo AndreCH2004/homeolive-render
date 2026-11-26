@@ -29,8 +29,7 @@ public final class Validaciones {
     }
 
     /**
-     * Nombre del producto escrito por el vendedor. Si lo deja vacío se usa el nombre de la categoría: hay
-     * productos (Spirulina, Omega 3) cuya categoría ya es el producto.
+     * Normaliza y valida un nombre de producto. El llamador puede indicar un nombre predeterminado.
      */
     public static String producto(String texto, String categoria) {
         String limpio = texto == null ? "" : texto.trim().replaceAll("\\s+", " ");

@@ -1,5 +1,6 @@
 package com.homeolive.controlador;
 
+import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.acceso.Vista;
 import com.homeolive.modelo.Pedido;
 import com.homeolive.modelo.PedidoModelo;
@@ -41,7 +42,8 @@ public class RegistroPedidoController {
                             HttpServletRequest request, Model model, RedirectAttributes avisos) {
         List<SolicitudPedido.Linea> lineas = FormularioPedido.lineas(request);
         try {
-            Pedido pedido = pedidos.registrar(new SolicitudPedido(nombre, dni, telefono, ubicacion, envio, pago, lineas));
+            Pedido pedido = pedidos.registrar(new SolicitudPedido(nombre, dni, telefono, ubicacion, envio, pago, lineas),
+                    UsuarioSesion.de(request.getSession(false)).idUsuario());
             avisos.addFlashAttribute("mensaje", "Pedido " + pedido.codigo() + " registrado correctamente y enviado a preparación.");
             return "redirect:/registro-pedidos";
         } catch (ReglaNegocioException e) {

@@ -72,7 +72,7 @@ class AdministracionTest extends PruebaIntegracion {
         mvc.perform(post("/admin-pedidos").session(admin).param("cliente", String.valueOf(maria.id()))
                         .param("ubicacion", "Lima").param("envio", "Motorizado")
                         .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                        .param("producto", "Ansiedad").param("cantidad", "3")
+                        .param("producto", "Flores de Bach").param("cantidad", "3")
                         .param("presentacion", String.valueOf(idPresentacion("Spirulina", "45 gr")))
                         .param("producto", "").param("cantidad", "1"))
                 .andExpect(flash().attribute("mensaje", containsString("creado")));
@@ -81,7 +81,7 @@ class AdministracionTest extends PruebaIntegracion {
         assertThat(pedidos.listarPorCliente(maria.id())).hasSize(antes + 1);
         assertThat(nuevo.estado()).isEqualTo(EstadoPedido.EN_PREPARACION);
         assertThat(nuevo.monto()).isEqualByComparingTo("162.00");
-        assertThat(nuevo.items()).extracting(i -> i.producto()).containsExactly("Ansiedad", "Spirulina");
+        assertThat(nuevo.items()).extracting(i -> i.producto()).containsExactly("Flores de Bach", "Spirulina");
     }
 
     @Test

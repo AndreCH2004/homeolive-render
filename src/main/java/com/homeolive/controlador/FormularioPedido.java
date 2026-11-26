@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Conversión de las filas de ítems del formulario (campos repetidos: presentación, producto y cantidad).
- * Se leen directamente de la petición porque el producto es texto libre y puede llevar comas.
+ * Se leen directamente de la petición para conservar los nombres completos de las opciones.
  */
 final class FormularioPedido {
 

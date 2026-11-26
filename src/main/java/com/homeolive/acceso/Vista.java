@@ -24,6 +24,8 @@ public enum Vista {
             "Crea, edita y organiza la base de clientes", "users"),
     ADMIN_EMPLEADOS("Administración", "/admin-empleados", "admin-empleados", "Administrar empleados",
             "Gestiona los empleados y sus cuentas de acceso", "users"),
+    ADMIN_PRODUCTOS("Administración", "/admin-productos", "Productos e inventario", "Productos e inventario",
+            "Gestiona el catálogo de productos y las existencias", "box"),
     ADMIN_PEDIDOS("Administración", "/admin-pedidos", "admin-pedidos", "Administrar pedidos",
             "Control completo de los pedidos registrados", "clipboard"),
     CATEGORIAS_PRESENTACIONES("Administración", "/categorias-presentaciones", "categorias-presentaciones", "Categorías y presentaciones",
@@ -78,6 +80,11 @@ public enum Vista {
                  "/mi-cuenta/correo/enviar", "/mi-cuenta/correo/confirmar", "/mi-cuenta/clave" -> MI_CUENTA;
             case "/admin-clientes/{id}/editar", "/admin-clientes/{id}/eliminar" -> ADMIN_CLIENTES;
             case "/admin-empleados", "/admin-empleados/{id}/editar", "/admin-empleados/{id}/estado" -> ADMIN_EMPLEADOS;
+            case "/admin-productos", "/admin-productos/{id}/editar", "/admin-productos/{id}/estado",
+                 "/admin-productos/{id}/combinaciones", "/admin-productos/combinaciones/{id}/seguimiento",
+                 "/admin-productos/combinaciones/{id}/movimientos", "/admin-productos/insumos",
+                 "/admin-productos/insumos/{id}/editar", "/admin-productos/insumos/{id}/estado",
+                 "/admin-productos/insumos/{id}/ajuste" -> ADMIN_PRODUCTOS;
             case "/admin-pedidos/{id}/editar", "/admin-pedidos/{id}/eliminar" -> ADMIN_PEDIDOS;
             case "/categorias-presentaciones/categorias", "/categorias-presentaciones/categorias/{id}/editar",
                  "/categorias-presentaciones/categorias/{id}/eliminar", "/categorias-presentaciones/presentaciones",

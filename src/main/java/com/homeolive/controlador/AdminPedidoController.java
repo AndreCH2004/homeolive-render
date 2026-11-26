@@ -45,7 +45,7 @@ public class AdminPedidoController {
                         HttpServletRequest request, RedirectAttributes avisos) {
         try {
             Pedido pedido = pedidos.registrarParaCliente(idCliente, ubicacion, envio,
-                    FormularioPedido.lineas(request));
+                    FormularioPedido.lineas(request), UsuarioSesion.de(request.getSession(false)).idUsuario());
             avisos.addFlashAttribute("mensaje", "Pedido " + pedido.codigo() + " creado correctamente.");
         } catch (ReglaNegocioException e) {
             avisos.addFlashAttribute("error", e.getMessage());
@@ -72,9 +72,9 @@ public class AdminPedidoController {
     }
 
     @PostMapping("/admin-pedidos/{id}/eliminar")
-    public String eliminar(@PathVariable long id, RedirectAttributes avisos) {
+    public String eliminar(@PathVariable long id, HttpSession sesion, RedirectAttributes avisos) {
         try {
-            pedidos.eliminar(id);
+            pedidos.eliminar(id, UsuarioSesion.de(sesion).idUsuario());
             avisos.addFlashAttribute("mensaje", "Pedido eliminado correctamente.");
         } catch (ReglaNegocioException e) {
             avisos.addFlashAttribute("error", e.getMessage());

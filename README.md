@@ -14,11 +14,12 @@ psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/02-esquema.sql
 Con el script 03, provisiona las cuentas autorizadas siguiendo el Word. Configura el catálogo desde Administración. El script 04 comprueba los permisos de lectura y el estado inicial.
 
 En una base PostgreSQL existente, aplica primero `05-cuenta.psql` si aún está
-pendiente y luego `06-empleados-usuarios.psql` con el propietario del esquema,
+pendiente y luego `06-empleados-usuarios.psql` y `07-catalogo-inventario.psql` con el propietario del esquema,
 antes de arrancar esta versión.
 
 ```powershell
 psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/06-empleados-usuarios.psql
+psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/07-catalogo-inventario.psql
 ```
 
 La migración comprueba los identificadores de acceso y muestra los IDs en caso

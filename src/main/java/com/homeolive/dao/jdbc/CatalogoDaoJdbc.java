@@ -21,6 +21,53 @@ public class CatalogoDaoJdbc implements CatalogoDao {
     }
 
     @Override
+    public List<ProductoVendible> listarProductosVendibles(long idCategoria) {
+        return jdbc.query("""
+                SELECT p.id_producto, p.nombre_producto, cp.id_presentacion,
+                       CASE WHEN cp.id_presentacion IS NOT NULL THEN m.id_medicina_talonario END AS medicina
+                FROM producto p
+                LEFT JOIN medicina_talonario m ON m.id_producto = p.id_producto AND m.activo
+                LEFT JOIN categoria_presentacion cp ON cp.id_presentacion = m.id_presentacion
+                    AND cp.id_categoria = p.id_categoria AND cp.activo
+                WHERE p.id_categoria = :categoria AND p.activo
+                ORDER BY LOWER(p.nombre_producto), p.id_producto, cp.id_presentacion
+                """, new MapSqlParameterSource("categoria", idCategoria), (rs, fila) -> new ProductoVendible(
+                rs.getLong("id_producto"), rs.getString("nombre_producto"),
+                rs.getObject("id_presentacion", Long.class), rs.getObject("medicina", Long.class)));
+    }
+
+    @Override
+    public Optional<ProductoVendible> buscarCombinacionVendible(long idPresentacion, String nombre) {
+        return jdbc.query("""
+                SELECT p.id_producto, p.nombre_producto, m.id_medicina_talonario
+                FROM categoria_presentacion cp
+                JOIN medicina_talonario m ON m.id_presentacion = cp.id_presentacion
+                JOIN producto p ON p.id_producto = m.id_producto AND p.id_categoria = cp.id_categoria
+                WHERE cp.id_presentacion = :presentacion AND m.activo AND p.activo
+                  AND LOWER(p.nombre_producto) = LOWER(:nombre)
+                ORDER BY CASE WHEN p.nombre_producto = :nombre THEN 0 ELSE 1 END, p.id_producto
+                """, new MapSqlParameterSource("presentacion", idPresentacion).addValue("nombre", nombre),
+                (rs, fila) -> new ProductoVendible(rs.getLong(1), rs.getString(2), idPresentacion, rs.getLong(3)))
+                .stream().findFirst();
+    }
+
+    @Override
+    public boolean permiteProductoDeCategoria(long idCategoria, long idPresentacion, String nombreCategoria) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT NOT EXISTS (
+                    SELECT 1 FROM producto WHERE id_categoria = :categoria AND activo
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM producto p
+                    LEFT JOIN medicina_talonario m ON p.id_producto = m.id_producto
+                        AND m.id_presentacion = :presentacion
+                    WHERE LOWER(p.nombre_producto) = LOWER(:nombre)
+                      AND (NOT p.activo OR p.id_categoria IS NOT NULL OR m.activo = FALSE)
+                )
+                """, new MapSqlParameterSource("categoria", idCategoria).addValue("presentacion", idPresentacion)
+                .addValue("nombre", nombreCategoria), Boolean.class));
+    }
+
+    @Override
     public long obtenerOCrearMedicina(String nombreProducto, long idPresentacion) {
         long idProducto = obtenerOCrearProducto(nombreProducto);
         Optional<Long> existente = buscarMedicina(idProducto, idPresentacion);

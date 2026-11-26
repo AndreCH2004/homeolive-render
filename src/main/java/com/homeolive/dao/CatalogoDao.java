@@ -1,11 +1,18 @@
 package com.homeolive.dao;
 
-/**
- * Registro de productos vendidos. El producto es un nombre libre: se guarda una sola vez (sin importar
- * mayúsculas) y se combina con la presentación elegida (MEDICINA_TALONARIO).
- */
+import java.util.List;
+import java.util.Optional;
+
 public interface CatalogoDao {
 
-    /** Devuelve el id de la combinación producto + presentación, creándola si todavía no existe. */
+    record ProductoVendible(long id, String nombre, Long idPresentacion, Long idMedicina) {}
+
+    List<ProductoVendible> listarProductosVendibles(long idCategoria);
+
+    Optional<ProductoVendible> buscarCombinacionVendible(long idPresentacion, String nombre);
+
+    boolean permiteProductoDeCategoria(long idCategoria, long idPresentacion, String nombreCategoria);
+
+    /** Crea la combinación para el producto implícito de una categoría sin productos activos. */
     long obtenerOCrearMedicina(String nombreProducto, long idPresentacion);
 }

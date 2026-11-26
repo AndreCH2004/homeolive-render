@@ -8,12 +8,11 @@
       </label>
       <label class="field">
         <span>Producto</span>
-        <input name="producto" maxlength="100" placeholder="Ej. Calma Kids"
-               title="Escribe el nombre del producto. Si la categoría ya es el producto (Spirulina, Omega 3) puedes dejarlo vacío."/>
+        <select data-campo="producto" name="producto" required="required"><option value="">Selecciona categoría</option></select>
       </label>
       <label class="field">
         <span>Presentación</span>
-        <select data-campo="presentacion" name="presentacion" required="required"><option value="">Selecciona categoría</option></select>
+        <select data-campo="presentacion" name="presentacion" required="required"><option value="">Selecciona producto</option></select>
       </label>
       <label class="field"><span>Cantidad</span><input name="cantidad" type="number" min="1" max="999" value="1" required="required"/></label>
       <button type="button" class="remove-item" aria-label="Quitar producto 1" disabled="disabled">

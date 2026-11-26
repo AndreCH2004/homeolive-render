@@ -4,4 +4,5 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_usuario_correo_normalizado ON usuario (lower(trim(correo_user)));
 CREATE UNIQUE INDEX IF NOT EXISTS uq_usuario_username_normalizado ON usuario (lower(trim(username)));
+CREATE INDEX IF NOT EXISTS idx_producto_nombre_normalizado ON producto (lower(nombre_producto));
 COMMIT;

@@ -35,21 +35,18 @@ public class AutenticacionModelo {
 
     public UsuarioSesion autenticar(String identificador, String clave) {
         String id = identificador == null ? "" : identificador.trim().toLowerCase(Locale.ROOT);
-        if (id.isEmpty() || clave == null || clave.isEmpty()) {
-            throw new ReglaNegocioException(MENSAJE_GENERICO);
-        }
-        Optional<Usuario> encontrado = usuarios.buscarPorUsernameOCorreo(id).filter(Usuario::activo);
-        boolean claveAdmisible = clave.getBytes(StandardCharsets.UTF_8).length <= 72;
+        boolean incompleto = id.isEmpty() || clave == null || clave.isEmpty();
+        Optional<Usuario> encontrado = incompleto ? Optional.empty()
+                : usuarios.buscarPorUsernameOCorreo(id).filter(Usuario::activo);
+        boolean claveAdmisible = !incompleto && clave.getBytes(StandardCharsets.UTF_8).length <= 72;
         String candidato = claveAdmisible ? clave : "clave-inexistente";
-        String claveCuenta = encontrado.map(u -> u.username().trim().toLowerCase(Locale.ROOT)).orElse(id);
-        boolean bloqueado = intentos.estaBloqueado(claveCuenta, encontrado.isPresent());
-        if (bloqueado && encontrado.isPresent()) {
-            throw new ReglaNegocioException(MENSAJE_BLOQUEO);
-        }
-
         String hash = encontrado.map(Usuario::passwordHash).orElse(hashFicticio);
         boolean coincide = codificador.matches(candidato, hash);
-        if (bloqueado) {
+        if (incompleto) {
+            throw new ReglaNegocioException(MENSAJE_GENERICO);
+        }
+        String claveCuenta = encontrado.map(u -> u.username().trim().toLowerCase(Locale.ROOT)).orElse(id);
+        if (intentos.estaBloqueado(claveCuenta, encontrado.isPresent())) {
             throw new ReglaNegocioException(MENSAJE_BLOQUEO);
         }
         if (!coincide || !claveAdmisible || encontrado.isEmpty()) {

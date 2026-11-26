@@ -118,6 +118,28 @@ class AutenticacionModeloTest {
     }
 
     @Test
+    void comparaUnaVezAntesDeRechazarIdentificadoresBloqueadosOVacios() {
+        var bcrypt = spy(new BCryptPasswordEncoder());
+        var intentos = new ControlIntentos(reloj);
+        var autenticacion = new AutenticacionModelo(usuarios, bcrypt, intentos);
+        for (int i = 0; i < ControlIntentos.MAXIMO; i++) {
+            intentos.registrarFallo("gestor", true);
+            intentos.registrarFallo("nadie", false);
+        }
+        assertThatThrownBy(() -> autenticacion.autenticar("gestor", "real"))
+                .hasMessage(AutenticacionModelo.MENSAJE_BLOQUEO);
+        assertThatThrownBy(() -> autenticacion.autenticar("nadie", "desconocida"))
+                .hasMessage(AutenticacionModelo.MENSAJE_BLOQUEO);
+        assertThatThrownBy(() -> autenticacion.autenticar(null, null))
+                .hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
+        verify(bcrypt).matches("real", hash);
+        verify(bcrypt).matches(org.mockito.ArgumentMatchers.eq("desconocida"), org.mockito.ArgumentMatchers.anyString());
+        verify(bcrypt).matches(org.mockito.ArgumentMatchers.eq("clave-inexistente"), org.mockito.ArgumentMatchers.anyString());
+        verify(bcrypt, org.mockito.Mockito.times(3)).matches(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void tras5IntentosFallidosSeBloqueaAunqueLaClaveSeaCorrecta() {
         for (int i = 0; i < ControlIntentos.MAXIMO; i++) {
             assertThatThrownBy(() -> modelo.autenticar("gestor", "mala")).hasMessage(AutenticacionModelo.MENSAJE_GENERICO);

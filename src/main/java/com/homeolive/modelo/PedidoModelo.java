@@ -4,6 +4,7 @@ import com.homeolive.dao.CatalogoDao;
 import com.homeolive.dao.EmpaquetadoDao;
 import com.homeolive.dao.PedidoDao;
 import com.homeolive.dao.PresentacionDao;
+import com.homeolive.dao.jdbc.InventarioDaoJdbc;
 import com.homeolive.modelo.Cliente;
 import com.homeolive.modelo.DatosCliente;
 import com.homeolive.modelo.EstadoPedido;
@@ -22,9 +23,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -44,16 +45,18 @@ public class PedidoModelo {
     private final CatalogoDao catalogo;
     private final EmpaquetadoDao empaquetado;
     private final ClienteModelo clientes;
+    private final InventarioDaoJdbc inventario;
     private final Clock reloj;
 
     public PedidoModelo(PedidoDao pedidos, PresentacionDao presentaciones, CatalogoDao catalogo,
-                        EmpaquetadoDao empaquetado, ClienteModelo clientes, Clock reloj) {
+                        EmpaquetadoDao empaquetado, ClienteModelo clientes, Clock reloj, InventarioDaoJdbc inventario) {
         this.pedidos = pedidos;
         this.presentaciones = presentaciones;
         this.catalogo = catalogo;
         this.empaquetado = empaquetado;
         this.clientes = clientes;
         this.reloj = reloj;
+        this.inventario = inventario;
     }
 
     /* ------------------------------------------------------------------ */
@@ -119,6 +122,11 @@ public class PedidoModelo {
      */
     @Transactional
     public Pedido registrar(SolicitudPedido solicitud) {
+        return registrar(solicitud, null);
+    }
+
+    @Transactional
+    public Pedido registrar(SolicitudPedido solicitud, Long usuario) {
         DatosCliente datos = clientes.validar(new DatosCliente(solicitud.nombre(), solicitud.dni(),
                 solicitud.telefono(), solicitud.ubicacion()));
         Ubicacion ubicacion = Ubicacion.deTexto(datos.ubicacion()).orElseThrow();
@@ -129,18 +137,18 @@ public class PedidoModelo {
         List<ItemPedido> items = construirItems(solicitud.lineas());
 
         Cliente cliente = clientes.obtenerOCrearPorDni(datos);
-        return crearPedido(cliente.id(), ubicacion, envio, items);
+        return crearPedido(cliente.id(), ubicacion, envio, items, usuario);
     }
 
     /** Alta de un pedido para un cliente existente (administrador). */
     @Transactional
     public Pedido registrarParaCliente(long idCliente, String ubicacionTexto, String envioTexto,
-                                       List<SolicitudPedido.Linea> lineas) {
+                                       List<SolicitudPedido.Linea> lineas, Long usuario) {
         Cliente cliente = clientes.obtener(idCliente);
         Ubicacion ubicacion = validarUbicacion(ubicacionTexto);
         TipoEnvio envio = validarEnvio(envioTexto, ubicacion);
         List<ItemPedido> items = construirItems(lineas);
-        return crearPedido(cliente.id(), ubicacion, envio, items);
+        return crearPedido(cliente.id(), ubicacion, envio, items, usuario);
     }
 
     /* ------------------------------------------------------------------ */
@@ -193,7 +201,13 @@ public class PedidoModelo {
 
     @Transactional
     public void eliminar(long id) {
+        eliminar(id, null);
+    }
+
+    @Transactional
+    public void eliminar(long id, Long usuario) {
         obtener(id);
+        inventario.revertirPedido(id, usuario);
         pedidos.eliminar(id);
     }
 
@@ -201,15 +215,16 @@ public class PedidoModelo {
     /* Utilidades                                                         */
     /* ------------------------------------------------------------------ */
 
-    private Pedido crearPedido(long idCliente, Ubicacion ubicacion, TipoEnvio envio, List<ItemPedido> items) {
+    private Pedido crearPedido(long idCliente, Ubicacion ubicacion, TipoEnvio envio, List<ItemPedido> items, Long usuario) {
         BigDecimal monto = items.stream().map(ItemPedido::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         LocalDateTime ahora = LocalDateTime.now(reloj);
+        long id;
         for (int intento = 1; ; intento++) {
             try {
-                long id = pedidos.insertar(new NuevoPedido(pedidos.siguienteCodigoPedido(),
+                id = pedidos.insertar(new NuevoPedido(pedidos.siguienteCodigoPedido(),
                         pedidos.siguienteCodigoVenta(), idCliente, ubicacion.etiqueta(), envio,
                         EstadoPedido.EN_PREPARACION, monto, ahora, items));
-                return obtener(id);
+                break;
             } catch (DuplicateKeyException e) {
                 // Otro registro simultáneo tomó el mismo número: se vuelve a calcular.
                 if (intento >= INTENTOS_CODIGO) {
@@ -217,14 +232,17 @@ public class PedidoModelo {
                 }
             }
         }
+        for (ItemPedido item : items.stream().sorted(Comparator.comparingLong(ItemPedido::idMedicina)).toList()) {
+            inventario.mover(item.idMedicina(), "SALIDA", -item.cantidad(), null, id, usuario, false);
+        }
+        return obtener(id);
     }
 
     private List<ItemPedido> construirItems(List<SolicitudPedido.Linea> lineas) {
         if (lineas == null || lineas.isEmpty()) {
             throw new ReglaNegocioException("Agrega al menos un ítem al pedido.");
         }
-        // Las filas repetidas (misma presentación y mismo producto) se suman en un solo ítem.
-        Map<String, SolicitudPedido.Linea> agrupadas = new LinkedHashMap<>();
+        Map<Long, ItemPedido> agrupadas = new LinkedHashMap<>();
         for (SolicitudPedido.Linea linea : lineas) {
             if (linea == null || linea.idPresentacion() == null) {
                 throw new ReglaNegocioException("Selecciona la categoría y la presentación en cada ítem.");
@@ -232,21 +250,41 @@ public class PedidoModelo {
             if (linea.cantidad() < 1) {
                 throw new ReglaNegocioException("La cantidad de cada ítem debe ser al menos 1.");
             }
-            String texto = linea.producto() == null ? "" : linea.producto().trim().replaceAll("\\s+", " ");
-            agrupadas.merge(linea.idPresentacion() + "|" + texto.toLowerCase(Locale.ROOT), linea,
-                    (a, b) -> new SolicitudPedido.Linea(a.idPresentacion(), a.producto(), a.cantidad() + b.cantidad()));
-        }
-        return agrupadas.values().stream().map(l -> {
-            Presentacion presentacion = presentaciones.buscarPorId(l.idPresentacion()).filter(Presentacion::activa)
+            validarCantidadMaxima(linea.cantidad());
+            Presentacion presentacion = presentaciones.buscarPorId(linea.idPresentacion()).filter(Presentacion::activa)
                     .orElseThrow(() -> new ReglaNegocioException("La presentación seleccionada no existe en el catálogo."));
-            if (l.cantidad() > CANTIDAD_MAXIMA_POR_ITEM) {
-                throw new ReglaNegocioException("La cantidad máxima por ítem es " + CANTIDAD_MAXIMA_POR_ITEM + ".");
+            var producto = resolverProducto(linea.producto(), presentacion);
+            ItemPedido previo = agrupadas.get(producto.idMedicina());
+            int cantidad = linea.cantidad() + (previo == null ? 0 : previo.cantidad());
+            validarCantidadMaxima(cantidad);
+            agrupadas.put(producto.idMedicina(), new ItemPedido(producto.idMedicina(), presentacion.categoria(),
+                    producto.nombre(), presentacion.etiqueta(), cantidad, presentacion.precio()));
+        }
+        return List.copyOf(agrupadas.values());
+    }
+
+    private CatalogoDao.ProductoVendible resolverProducto(String texto, Presentacion presentacion) {
+        String categoria = presentacion.categoria();
+        String nombre = texto != null && texto.trim().equalsIgnoreCase(categoria)
+                ? categoria : Validaciones.producto(texto, categoria);
+        if (texto != null && !texto.isBlank()) {
+            var registrado = catalogo.buscarCombinacionVendible(presentacion.id(), nombre);
+            if (registrado.isPresent()) {
+                return registrado.get();
             }
-            String producto = Validaciones.producto(l.producto(), presentacion.categoria());
-            long idMedicina = catalogo.obtenerOCrearMedicina(producto, presentacion.id());
-            return new ItemPedido(idMedicina, presentacion.categoria(), producto, presentacion.etiqueta(),
-                    l.cantidad(), presentacion.precio());
-        }).toList();
+        }
+        if (nombre.equalsIgnoreCase(categoria)
+                && catalogo.permiteProductoDeCategoria(presentacion.idCategoria(), presentacion.id(), categoria)) {
+            long medicina = catalogo.obtenerOCrearMedicina(categoria, presentacion.id());
+            return new CatalogoDao.ProductoVendible(0, categoria, presentacion.id(), medicina);
+        }
+        throw new ReglaNegocioException("Selecciona un producto activo con esa presentación habilitada en el catálogo.");
+    }
+
+    private static void validarCantidadMaxima(int cantidad) {
+        if (cantidad > CANTIDAD_MAXIMA_POR_ITEM) {
+            throw new ReglaNegocioException("La cantidad máxima por ítem es " + CANTIDAD_MAXIMA_POR_ITEM + ".");
+        }
     }
 
     private static Ubicacion validarUbicacion(String texto) {
