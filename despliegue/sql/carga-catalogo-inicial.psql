@@ -1,0 +1,114 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+-- Carga inicial del catálogo de Homeolive con los datos confirmados por el negocio.
+-- Requiere las migraciones 07 y 09. Es idempotente: se puede ejecutar varias veces sin
+-- duplicar nada, y no sobrescribe precios ni stock que el administrador ya haya fijado.
+-- No incluye Probiótico Plus, Aceite de Oliva ni presentaciones de 30 ml.
+BEGIN;
+
+CREATE TEMP TABLE carga_catalogo (
+    producto  TEXT          NOT NULL,
+    categoria TEXT          NOT NULL,
+    valor     INT           NOT NULL,
+    unidad    TEXT          NOT NULL,
+    precio    NUMERIC(10,2) NOT NULL,
+    stock     INT           NOT NULL
+) ON COMMIT DROP;
+
+INSERT INTO carga_catalogo (producto, categoria, valor, unidad, precio, stock) VALUES
+    ('CalmaKids', 'Flores de Bach', 60,  'ml',       70.00,  5),
+    ('CalmaKids', 'Flores de Bach', 120, 'ml',       130.00, 30),
+    ('Paz Plena', 'Flores de Bach', 60,  'ml',       70.00,  38),
+    ('Paz Plena', 'Flores de Bach', 120, 'ml',       130.00, 20),
+    ('Omega',     'Omega 3',        60,  'cápsulas', 160.00, 13);
+
+-- 1. Las cuatro categorías del catálogo (Homeopático y Spirulina quedan sin productos por ahora).
+INSERT INTO categoria_producto (nombre_categoria)
+SELECT v.nombre FROM (VALUES ('Flores de Bach'), ('Homeopático'), ('Spirulina'), ('Omega 3')) AS v(nombre)
+WHERE NOT EXISTS (SELECT 1 FROM categoria_producto c WHERE lower(c.nombre_categoria) = lower(v.nombre));
+
+DO $verificacion$
+DECLARE
+    detalle TEXT;
+BEGIN
+    SELECT string_agg(nombre_categoria, ', ') INTO detalle FROM categoria_producto
+    WHERE lower(nombre_categoria) IN ('flores de bach', 'homeopático', 'spirulina', 'omega 3') AND NOT activo;
+    IF detalle IS NOT NULL THEN
+        RAISE NOTICE 'Categorías existentes pero inactivas (no se reactivan): %', detalle;
+    END IF;
+
+    -- Un producto con el mismo nombre en otra categoría indica un conflicto que debe revisarse a mano.
+    SELECT string_agg(DISTINCT p.nombre_producto || ' (id ' || p.id_producto || ')', ', ') INTO detalle
+    FROM producto p
+    JOIN carga_catalogo k ON lower(p.nombre_producto) = lower(k.producto)
+    JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+    WHERE p.id_categoria IS DISTINCT FROM c.id_categoria;
+    IF detalle IS NOT NULL THEN
+        RAISE EXCEPTION 'Productos ya existentes en otra categoría: %. Revísalos antes de la carga.', detalle;
+    END IF;
+END;
+$verificacion$;
+
+-- 2. Formatos de presentación de cada categoría. Su precio es el base de la categoría;
+--    cada producto guarda además su propio precio en la combinación (paso 4).
+INSERT INTO categoria_presentacion (id_categoria, presentacion, unidad_medida, precio_unitario)
+SELECT DISTINCT ON (c.id_categoria, k.valor, k.unidad) c.id_categoria, k.valor, k.unidad, k.precio
+FROM carga_catalogo k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+ORDER BY c.id_categoria, k.valor, k.unidad, k.precio
+ON CONFLICT ON CONSTRAINT uq_presentacion DO NOTHING;
+
+-- 3. Productos, una sola vez cada uno aunque tengan varias presentaciones.
+INSERT INTO producto (nombre_producto, id_categoria)
+SELECT DISTINCT k.producto, c.id_categoria
+FROM carga_catalogo k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+WHERE NOT EXISTS (SELECT 1 FROM producto p WHERE lower(p.nombre_producto) = lower(k.producto));
+
+-- 4. Combinaciones vendibles producto-presentación con su propio precio.
+INSERT INTO medicina_talonario (id_producto, id_presentacion, precio_unitario)
+SELECT p.id_producto, cp.id_presentacion, k.precio
+FROM carga_catalogo k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+JOIN producto p ON lower(p.nombre_producto) = lower(k.producto)
+JOIN categoria_presentacion cp ON cp.id_categoria = c.id_categoria
+    AND cp.presentacion = k.valor AND cp.unidad_medida = k.unidad
+ON CONFLICT ON CONSTRAINT uq_talonario DO NOTHING;
+
+UPDATE medicina_talonario m SET precio_unitario = k.precio
+FROM carga_catalogo k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+JOIN producto p ON lower(p.nombre_producto) = lower(k.producto)
+JOIN categoria_presentacion cp ON cp.id_categoria = c.id_categoria
+    AND cp.presentacion = k.valor AND cp.unidad_medida = k.unidad
+WHERE m.id_producto = p.id_producto AND m.id_presentacion = cp.id_presentacion
+  AND m.precio_unitario IS NULL;
+
+-- 5. Stock referencial: solo en combinaciones que aún no tienen seguimiento de stock.
+--    Cada carga queda registrada como un movimiento de ENTRADA.
+WITH iniciados AS (
+    UPDATE medicina_talonario m SET stock = k.stock
+    FROM carga_catalogo k
+    JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+    JOIN producto p ON lower(p.nombre_producto) = lower(k.producto)
+    JOIN categoria_presentacion cp ON cp.id_categoria = c.id_categoria
+        AND cp.presentacion = k.valor AND cp.unidad_medida = k.unidad
+    WHERE m.id_producto = p.id_producto AND m.id_presentacion = cp.id_presentacion
+      AND m.stock IS NULL
+    RETURNING m.id_medicina_talonario, k.stock
+)
+INSERT INTO movimiento_inventario (id_medicina_talonario, tipo, cantidad, stock_resultante, motivo)
+SELECT id_medicina_talonario, 'ENTRADA', stock, stock, 'Carga inicial del catálogo (stock referencial)'
+FROM iniciados WHERE stock <> 0;
+
+COMMIT;
+
+\echo 'Catálogo cargado:'
+SELECT c.nombre_categoria AS categoria, p.nombre_producto AS producto,
+       cp.presentacion || ' ' || cp.unidad_medida AS presentacion,
+       COALESCE(m.precio_unitario, cp.precio_unitario) AS precio, m.stock
+FROM medicina_talonario m
+JOIN producto p USING (id_producto)
+JOIN categoria_presentacion cp USING (id_presentacion)
+JOIN categoria_producto c ON c.id_categoria = cp.id_categoria
+ORDER BY c.nombre_categoria, p.nombre_producto, cp.presentacion;

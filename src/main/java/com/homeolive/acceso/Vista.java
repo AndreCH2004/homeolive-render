@@ -81,7 +81,8 @@ public enum Vista {
             case "/admin-clientes/{id}/editar", "/admin-clientes/{id}/eliminar" -> ADMIN_CLIENTES;
             case "/admin-empleados", "/admin-empleados/{id}/editar", "/admin-empleados/{id}/estado" -> ADMIN_EMPLEADOS;
             case "/admin-productos", "/admin-productos/{id}/editar", "/admin-productos/{id}/estado",
-                 "/admin-productos/{id}/combinaciones", "/admin-productos/combinaciones/{id}/seguimiento",
+                 "/admin-productos/{id}/combinaciones", "/admin-productos/combinaciones/{id}/precio",
+                 "/admin-productos/combinaciones/{id}/seguimiento",
                  "/admin-productos/combinaciones/{id}/movimientos", "/admin-productos/insumos",
                  "/admin-productos/insumos/{id}/editar", "/admin-productos/insumos/{id}/estado",
                  "/admin-productos/insumos/{id}/ajuste" -> ADMIN_PRODUCTOS;

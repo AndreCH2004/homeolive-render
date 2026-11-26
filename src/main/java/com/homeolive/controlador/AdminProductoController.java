@@ -72,6 +72,12 @@ public class AdminProductoController {
         return guardar(avisos, id, () -> productos.estadoCombinacion(id, presentacion, activa));
     }
 
+    @PostMapping("/combinaciones/{id}/precio")
+    public String precio(@PathVariable long id, @RequestParam long producto,
+                         @RequestParam(defaultValue = "") String precio, RedirectAttributes avisos) {
+        return guardar(avisos, producto, () -> productos.fijarPrecio(producto, id, precio));
+    }
+
     @PostMapping("/combinaciones/{id}/seguimiento")
     public String seguimiento(@PathVariable long id, @RequestParam long producto,
                                @RequestParam(defaultValue = "false") boolean seguimiento,

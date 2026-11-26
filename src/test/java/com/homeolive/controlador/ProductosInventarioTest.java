@@ -35,7 +35,7 @@ class ProductosInventarioTest extends PruebaIntegracion {
     private static final String RUTA = "/admin-productos";
     private static final String PRODUCTO = "Producto de prueba";
     private static final String[] ESCRITURAS = {"", "/1/editar", "/1/estado", "/1/combinaciones",
-            "/combinaciones/1/seguimiento", "/combinaciones/1/movimientos",
+            "/combinaciones/1/precio", "/combinaciones/1/seguimiento", "/combinaciones/1/movimientos",
             "/insumos", "/insumos/1/editar", "/insumos/1/estado", "/insumos/1/ajuste"};
 
     @Autowired private JdbcTemplate jdbc;
@@ -156,6 +156,51 @@ class ProductosInventarioTest extends PruebaIntegracion {
     }
 
     @Test
+    void elPrecioPropioDelProductoSeVendeYLasVentasConservanSuPrecioHistorico() throws Exception {
+        var admin = entrarComo(Rol.ADMINISTRADOR);
+        var vendedor = entrarComo(Rol.VENDEDOR);
+        long presentacion = idPresentacion("Flores de Bach", "30 ml");
+        long producto = crearProducto(presentacion);
+        productos.estadoCombinacion(producto, presentacion, true);
+        long medicina = medicina(producto, presentacion);
+        String ruta = RUTA + "/combinaciones/" + medicina + "/precio";
+
+        // Sin precio propio usa el de la presentación de la categoría (S/ 42.00 en los datos de prueba).
+        assertThat(combinacion(producto, presentacion).precio()).isEqualByComparingTo("42.00");
+        assertThat(combinacion(producto, presentacion).tienePrecioPropio()).isFalse();
+
+        for (String invalido : new String[]{"0", "-5", "1.234", "abc", "100000"}) {
+            mvc.perform(post(ruta).session(admin).param("producto", "" + producto).param("precio", invalido))
+                    .andExpect(flash().attributeExists("error"));
+        }
+        mvc.perform(post(ruta).session(admin).param("producto", "" + producto).param("precio", "55,50"))
+                .andExpect(flash().attributeExists("mensaje"));
+        assertThat(combinacion(producto, presentacion).precio()).isEqualByComparingTo("55.50");
+        mvc.perform(get("/catalogo").session(vendedor))
+                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Flores de Bach')].productos[?(@.nombre == '"
+                        + PRODUCTO + "')].presentaciones[*].precio", hasItem(55.5)));
+
+        mvc.perform(venta(vendedor, presentacion, PRODUCTO)).andExpect(flash().attributeExists("mensaje"));
+        long pedido = jdbc.queryForObject("SELECT MAX(id_pedido) FROM pedido_verificado", Long.class);
+        assertThat(pedidos.obtener(pedido).items()).singleElement().satisfies(item ->
+                assertThat(item.precioUnitario()).isEqualByComparingTo("55.50"));
+        assertThat(pedidos.obtener(pedido).monto()).isEqualByComparingTo("166.50");
+
+        // Cambiar o quitar el precio del catálogo no altera la venta ya registrada.
+        mvc.perform(post(ruta).session(admin).param("producto", "" + producto).param("precio", ""))
+                .andExpect(flash().attributeExists("mensaje"));
+        assertThat(combinacion(producto, presentacion).tienePrecioPropio()).isFalse();
+        assertThat(combinacion(producto, presentacion).precio()).isEqualByComparingTo("42.00");
+        assertThat(pedidos.obtener(pedido).items().get(0).precioUnitario()).isEqualByComparingTo("55.50");
+        assertThat(pedidos.obtener(pedido).monto()).isEqualByComparingTo("166.50");
+
+        // Una combinación de otro producto no se puede tocar desde este producto.
+        mvc.perform(post(RUTA + "/combinaciones/999999/precio").session(admin)
+                        .param("producto", "" + producto).param("precio", "10"))
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
     void elAltaAdministrativaTambienDescuentaElStock() throws Exception {
         var admin = entrarComo(Rol.ADMINISTRADOR);
         long presentacion = idPresentacion("Flores de Bach", "30 ml");
@@ -265,6 +310,11 @@ class ProductosInventarioTest extends PruebaIntegracion {
     private long medicina(long producto, long presentacion) {
         return productos.combinaciones(producto).stream().filter(c -> c.idPresentacion() == presentacion)
                 .findFirst().orElseThrow().id();
+    }
+
+    private com.homeolive.dao.jdbc.ProductosDaoJdbc.Combinacion combinacion(long producto, long presentacion) {
+        return productos.combinaciones(producto).stream().filter(c -> c.idPresentacion() == presentacion)
+                .findFirst().orElseThrow();
     }
 
     private Integer stock(long medicina) {

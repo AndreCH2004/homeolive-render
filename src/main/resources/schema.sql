@@ -219,6 +219,9 @@ ALTER TABLE producto ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TR
 ALTER TABLE medicina_talonario ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE medicina_talonario ADD COLUMN IF NOT EXISTS stock INT;
 ALTER TABLE medicina_talonario ADD COLUMN IF NOT EXISTS stock_minimo INT CHECK (stock_minimo >= 0);
+-- Precio propio de la combinación producto-presentación; NULL = usa el precio de la presentación.
+ALTER TABLE medicina_talonario ADD COLUMN IF NOT EXISTS precio_unitario DECIMAL(10,2)
+    CONSTRAINT ck_talonario_precio CHECK (precio_unitario >= 0);
 ALTER TABLE insumo_empaquetado ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE insumo_empaquetado ADD COLUMN IF NOT EXISTS stock_minimo NUMERIC(10,2);
 

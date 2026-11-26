@@ -126,7 +126,8 @@ public class PresentacionModelo {
         return limpia;
     }
 
-    private static BigDecimal validarPrecio(String texto) {
+    /** También valida el precio propio de una combinación producto-presentación (ProductosModelo). */
+    static BigDecimal validarPrecio(String texto) {
         BigDecimal precio;
         try {
             precio = new BigDecimal((texto == null ? "" : texto.trim()).replace(',', '.'));

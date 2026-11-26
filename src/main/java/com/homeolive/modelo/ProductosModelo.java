@@ -85,6 +85,25 @@ public class ProductosModelo {
         }
     }
 
+    /**
+     * Fija el precio propio de una combinación del producto. Un texto vacío vuelve a usar el precio de la
+     * presentación de la categoría. Las ventas ya registradas conservan su precio.
+     */
+    @Transactional
+    public void fijarPrecio(long producto, long combinacion, String precioTexto) {
+        if (!datos.bloquearProducto(producto)) {
+            throw new ReglaNegocioException("El producto no existe.");
+        }
+        boolean pertenece = datos.combinaciones(producto).stream()
+                .anyMatch(c -> c.id() != null && c.id() == combinacion);
+        if (!pertenece) {
+            throw new ReglaNegocioException("Habilita primero la presentación para este producto.");
+        }
+        BigDecimal precio = precioTexto == null || precioTexto.isBlank()
+                ? null : PresentacionModelo.validarPrecio(precioTexto);
+        comprobarActualizado(datos.fijarPrecio(combinacion, precio), "La combinación no existe.");
+    }
+
     @Transactional
     public void configurarStock(long id, boolean seguimiento, Integer inicial, Integer minimo, long usuario) {
         Integer stock = inventario.bloquearYLeerStock(id);

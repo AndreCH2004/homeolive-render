@@ -1,0 +1,27 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+BEGIN;
+
+-- En algunas instalaciones el esquema se cargó sin \encoding UTF8 y la restricción de
+-- unidades quedó con «cápsulas» mal codificado (UTF-8 interpretado dos veces), lo que
+-- impedía crear presentaciones en cápsulas. Se vuelve a crear con el texto correcto y se
+-- corrigen las filas que pudieran tener la unidad mal codificada. No elimina datos.
+-- Es idempotente: en una base correcta deja la restricción igual.
+ALTER TABLE categoria_presentacion DROP CONSTRAINT IF EXISTS ck_presentacion_unidad;
+
+UPDATE categoria_presentacion SET unidad_medida = 'cápsulas'
+WHERE unidad_medida = convert_from(convert_to('cápsulas', 'UTF8'), 'LATIN1');
+
+ALTER TABLE categoria_presentacion ADD CONSTRAINT ck_presentacion_unidad
+    CHECK (unidad_medida IN ('ml', 'gr', 'cápsulas'));
+
+DO $verificacion$
+BEGIN
+    IF pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname = 'ck_presentacion_unidad'))
+           NOT LIKE '%''cápsulas''%' THEN
+        RAISE EXCEPTION 'La restricción de unidades sigue mal codificada. Ejecuta el script con \encoding UTF8.';
+    END IF;
+END;
+$verificacion$;
+
+COMMIT;

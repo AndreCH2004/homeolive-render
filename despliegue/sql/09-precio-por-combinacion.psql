@@ -1,0 +1,12 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+BEGIN;
+
+-- Precio propio de cada combinación producto-presentación (medicina_talonario).
+-- NULL significa «usa el precio de la presentación de la categoría», de modo que las
+-- combinaciones existentes conservan exactamente su precio actual. No modifica datos.
+-- Las ventas guardan su precio en detalle_pedido.precio_unitario_venta y no cambian.
+ALTER TABLE medicina_talonario ADD COLUMN IF NOT EXISTS precio_unitario DECIMAL(10,2)
+    CONSTRAINT ck_talonario_precio CHECK (precio_unitario >= 0);
+
+COMMIT;

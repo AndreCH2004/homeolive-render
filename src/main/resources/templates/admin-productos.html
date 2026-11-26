@@ -84,7 +84,10 @@
         <th:block th:each="c : ${combinaciones}">
           <tr>
             <td th:text="${c.etiqueta()}"></td>
-            <td class="columna-numero" th:text="|S/ ${c.precio()}|"></td>
+            <td class="columna-numero">
+              <strong th:text="|S/ ${c.precio()}|"></strong>
+              <small class="subcell" th:text="${c.tienePrecioPropio()} ? 'Precio del producto' : 'Precio de la categoría'"></small>
+            </td>
             <td><span class="count-pill" th:classappend="${c.activa() and c.habilitable()} ? 'count-pill-on' : 'count-pill-off'"
                       th:text="${c.activa() and c.habilitable()} ? 'Habilitada' : 'Deshabilitada'"></span></td>
             <td class="columna-numero">
@@ -109,7 +112,18 @@
           <tr th:if="${c.id() != null}">
             <td colspan="5">
               <details>
-                <summary>Gestionar stock</summary>
+                <summary>Gestionar precio y stock</summary>
+                <form method="post" th:action="@{/admin-productos/combinaciones/{id}/precio(id=${c.id()})}">
+                  <input th:replace="~{fragments/csrf :: campo}"/>
+                  <input type="hidden" name="producto" th:value="${seleccionado.id()}"/>
+                  <div class="modal-fields">
+                    <label class="field"><span>Precio del producto (S/)</span>
+                      <input name="precio" inputmode="decimal" maxlength="9" th:value="${c.precioPropio()}"
+                             th:placeholder="|Categoría: ${c.precioPresentacion()}|"
+                             title="Déjalo vacío para usar el precio de la presentación de la categoría."/></label>
+                  </div>
+                  <div class="modal-actions"><button type="submit" class="button button-secondary">Guardar precio</button></div>
+                </form>
                 <form method="post" th:action="@{/admin-productos/combinaciones/{id}/seguimiento(id=${c.id()})}">
                   <input th:replace="~{fragments/csrf :: campo}"/>
                   <input type="hidden" name="producto" th:value="${seleccionado.id()}"/>

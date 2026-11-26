@@ -57,7 +57,7 @@ class PedidoModeloTest {
         when(catalogo.obtenerOCrearMedicina(anyString(), eq(2L))).thenReturn(20L);
         when(catalogo.permiteProductoDeCategoria(1L, 2L, "Flores de Bach")).thenReturn(true);
         when(catalogo.buscarCombinacionVendible(eq(2L), argThat("Calma Kids"::equalsIgnoreCase)))
-                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(1, "Calma Kids", 2L, 20L)));
+                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(1, "Calma Kids", 2L, 20L, FLORES_30.precio())));
         when(clienteDao.buscarPorDni("72541863")).thenReturn(Optional.empty());
         when(clienteDao.insertar(any())).thenReturn(10L);
         when(pedidos.insertar(any())).thenReturn(77L);
@@ -222,12 +222,23 @@ class PedidoModeloTest {
     @Test
     void dosProductosDistintosConLaMismaPresentacionSonItemsDistintos() {
         when(catalogo.buscarCombinacionVendible(2L, "Ansiedad"))
-                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(2, "Ansiedad", 2L, 21L)));
+                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(2, "Ansiedad", 2L, 21L, FLORES_30.precio())));
         servicioConLinea(new SolicitudPedido.Linea(2L, "Calma Kids", 1), new SolicitudPedido.Linea(2L, "Ansiedad", 1));
         ArgumentCaptor<NuevoPedido> captura = ArgumentCaptor.forClass(NuevoPedido.class);
         verify(pedidos).insertar(captura.capture());
         assertThat(captura.getValue().items()).hasSize(2);
         assertThat(captura.getValue().monto()).isEqualByComparingTo("84.00");
+    }
+
+    @Test
+    void unProductoConPrecioPropioSeVendeASuPrecioYNoAlDeLaPresentacion() {
+        when(catalogo.buscarCombinacionVendible(2L, "Ansiedad"))
+                .thenReturn(Optional.of(new CatalogoDao.ProductoVendible(2, "Ansiedad", 2L, 21L, new BigDecimal("55.50"))));
+        servicioConLinea(new SolicitudPedido.Linea(2L, "Ansiedad", 2));
+        ArgumentCaptor<NuevoPedido> captura = ArgumentCaptor.forClass(NuevoPedido.class);
+        verify(pedidos).insertar(captura.capture());
+        assertThat(captura.getValue().items().get(0).precioUnitario()).isEqualByComparingTo("55.50");
+        assertThat(captura.getValue().monto()).isEqualByComparingTo("111.00");
     }
 
     @Test

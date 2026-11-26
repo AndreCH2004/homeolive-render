@@ -26,7 +26,9 @@ public class CatalogoDaoJdbc implements CatalogoDao {
     public List<ProductoVendible> listarProductosVendibles(long idCategoria) {
         return jdbc.query("""
                 SELECT p.id_producto, p.nombre_producto, cp.id_presentacion,
-                       CASE WHEN cp.id_presentacion IS NOT NULL THEN m.id_medicina_talonario END AS medicina
+                       CASE WHEN cp.id_presentacion IS NOT NULL THEN m.id_medicina_talonario END AS medicina,
+                       CASE WHEN cp.id_presentacion IS NOT NULL
+                            THEN COALESCE(m.precio_unitario, cp.precio_unitario) END AS precio
                 FROM producto p
                 LEFT JOIN medicina_talonario m ON m.id_producto = p.id_producto AND m.activo
                 LEFT JOIN categoria_presentacion cp ON cp.id_presentacion = m.id_presentacion
@@ -35,13 +37,14 @@ public class CatalogoDaoJdbc implements CatalogoDao {
                 ORDER BY LOWER(p.nombre_producto), p.id_producto, cp.id_presentacion
                 """, new MapSqlParameterSource("categoria", idCategoria), (rs, fila) -> new ProductoVendible(
                 rs.getLong("id_producto"), rs.getString("nombre_producto"),
-                longNullable(rs, "id_presentacion"), longNullable(rs, "medicina")));
+                longNullable(rs, "id_presentacion"), longNullable(rs, "medicina"), rs.getBigDecimal("precio")));
     }
 
     @Override
     public Optional<ProductoVendible> buscarCombinacionVendible(long idPresentacion, String nombre) {
         return jdbc.query("""
-                SELECT p.id_producto, p.nombre_producto, m.id_medicina_talonario
+                SELECT p.id_producto, p.nombre_producto, m.id_medicina_talonario,
+                       COALESCE(m.precio_unitario, cp.precio_unitario)
                 FROM categoria_presentacion cp
                 JOIN medicina_talonario m ON m.id_presentacion = cp.id_presentacion
                 JOIN producto p ON p.id_producto = m.id_producto AND p.id_categoria = cp.id_categoria
@@ -49,7 +52,8 @@ public class CatalogoDaoJdbc implements CatalogoDao {
                   AND LOWER(p.nombre_producto) = LOWER(:nombre)
                 ORDER BY CASE WHEN p.nombre_producto = :nombre THEN 0 ELSE 1 END, p.id_producto
                 """, new MapSqlParameterSource("presentacion", idPresentacion).addValue("nombre", nombre),
-                (rs, fila) -> new ProductoVendible(rs.getLong(1), rs.getString(2), idPresentacion, rs.getLong(3)))
+                (rs, fila) -> new ProductoVendible(rs.getLong(1), rs.getString(2), idPresentacion, rs.getLong(3),
+                        rs.getBigDecimal(4)))
                 .stream().findFirst();
     }
 

@@ -254,7 +254,7 @@ public class PedidoModelo {
             int cantidad = linea.cantidad() + (previo == null ? 0 : previo.cantidad());
             validarCantidadMaxima(cantidad);
             agrupadas.put(producto.idMedicina(), new ItemPedido(producto.idMedicina(), presentacion.categoria(),
-                    producto.nombre(), presentacion.etiqueta(), cantidad, presentacion.precio()));
+                    producto.nombre(), presentacion.etiqueta(), cantidad, producto.precio()));
         }
         return List.copyOf(agrupadas.values());
     }
@@ -272,7 +272,7 @@ public class PedidoModelo {
         if (nombre.equalsIgnoreCase(categoria)
                 && catalogo.permiteProductoDeCategoria(presentacion.idCategoria(), presentacion.id(), categoria)) {
             long medicina = catalogo.obtenerOCrearMedicina(categoria, presentacion.id());
-            return new CatalogoDao.ProductoVendible(0, categoria, presentacion.id(), medicina);
+            return new CatalogoDao.ProductoVendible(0, categoria, presentacion.id(), medicina, presentacion.precio());
         }
         throw new ReglaNegocioException("Selecciona un producto activo con esa presentación habilitada en el catálogo.");
     }

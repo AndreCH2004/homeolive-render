@@ -36,7 +36,10 @@ public class CatalogoModelo {
             var producto = productos.computeIfAbsent(fila.id(), id ->
                     new Catalogo.Producto(id, fila.nombre(), new ArrayList<>()));
             if (fila.idPresentacion() != null && porId.containsKey(fila.idPresentacion())) {
-                producto.presentaciones().add(opcion(porId.get(fila.idPresentacion()), fila.idMedicina()));
+                // El producto se vende a su precio propio o, si no tiene, al de la presentación.
+                Presentacion p = porId.get(fila.idPresentacion());
+                producto.presentaciones().add(new Catalogo.Opcion(p.id(), p.etiqueta(),
+                        fila.precio() == null ? p.precio() : fila.precio(), fila.idMedicina()));
             }
         }
         List<Catalogo.Producto> opciones = productos.values().stream()

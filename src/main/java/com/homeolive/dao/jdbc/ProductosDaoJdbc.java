@@ -14,10 +14,19 @@ public class ProductosDaoJdbc {
 
     public record Producto(long id, String nombre, Long idCategoria, String categoria, boolean activo) {}
 
-    public record Combinacion(Long id, long idPresentacion, String etiqueta, BigDecimal precio, boolean habilitable,
+    /**
+     * {@code precio} es el precio efectivo de venta: el propio de la combinación ({@code precioPropio}) o, si no
+     * tiene, el de la presentación de la categoría ({@code precioPresentacion}).
+     */
+    public record Combinacion(Long id, long idPresentacion, String etiqueta, BigDecimal precio,
+                              BigDecimal precioPropio, BigDecimal precioPresentacion, boolean habilitable,
                               boolean activa, Integer stock, Integer stockMinimo) {
         public boolean stockBajo() {
             return stock != null && (stock < 0 || (stockMinimo != null && stock <= stockMinimo));
+        }
+
+        public boolean tienePrecioPropio() {
+            return precioPropio != null;
         }
     }
 
@@ -61,8 +70,9 @@ public class ProductosDaoJdbc {
     public List<Combinacion> combinaciones(long producto) {
         return jdbc.query("""
                 SELECT m.id_medicina_talonario, cp.id_presentacion, cp.presentacion, cp.unidad_medida,
-                       cp.precio_unitario, (cp.id_categoria = p.id_categoria AND cp.activo AND c.activo),
-                       m.activo, m.stock, m.stock_minimo
+                       COALESCE(m.precio_unitario, cp.precio_unitario),
+                       (cp.id_categoria = p.id_categoria AND cp.activo AND c.activo),
+                       m.activo, m.stock, m.stock_minimo, m.precio_unitario, cp.precio_unitario
                 FROM producto p CROSS JOIN categoria_presentacion cp
                 JOIN categoria_producto c ON c.id_categoria = cp.id_categoria
                 LEFT JOIN medicina_talonario m ON m.id_producto = p.id_producto
@@ -71,8 +81,15 @@ public class ProductosDaoJdbc {
                     OR (cp.id_categoria = p.id_categoria AND cp.activo AND c.activo))
                 ORDER BY cp.presentacion, cp.unidad_medida, cp.id_presentacion
                 """, (rs, fila) -> new Combinacion(longNullable(rs, 1), rs.getLong(2),
-                rs.getInt(3) + " " + rs.getString(4), rs.getBigDecimal(5), rs.getBoolean(6),
-                rs.getBoolean(7), intNullable(rs, 8), intNullable(rs, 9)), producto);
+                rs.getInt(3) + " " + rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(10),
+                rs.getBigDecimal(11), rs.getBoolean(6), rs.getBoolean(7), intNullable(rs, 8), intNullable(rs, 9)),
+                producto);
+    }
+
+    /** {@code precio = null} vuelve a usar el precio de la presentación. */
+    public int fijarPrecio(long medicina, BigDecimal precio) {
+        return jdbc.update("UPDATE medicina_talonario SET precio_unitario = ? WHERE id_medicina_talonario = ?",
+                precio, medicina);
     }
 
     public boolean bloquearProducto(long id) {
