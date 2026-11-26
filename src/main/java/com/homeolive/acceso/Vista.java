@@ -22,6 +22,8 @@ public enum Vista {
             "Gestión de despachos y confirmaciones de entrega", "truck"),
     ADMIN_CLIENTES("Administración", "/admin-clientes", "admin-clientes", "Administrar clientes",
             "Crea, edita y organiza la base de clientes", "users"),
+    ADMIN_EMPLEADOS("Administración", "/admin-empleados", "admin-empleados", "Administrar empleados",
+            "Gestiona los empleados y sus cuentas de acceso", "users"),
     ADMIN_PEDIDOS("Administración", "/admin-pedidos", "admin-pedidos", "Administrar pedidos",
             "Control completo de los pedidos registrados", "clipboard"),
     CATEGORIAS_PRESENTACIONES("Administración", "/categorias-presentaciones", "categorias-presentaciones", "Categorías y presentaciones",
@@ -75,6 +77,7 @@ public enum Vista {
             case "/mi-cuenta/verificar/enviar", "/mi-cuenta/verificar/confirmar",
                  "/mi-cuenta/correo/enviar", "/mi-cuenta/correo/confirmar", "/mi-cuenta/clave" -> MI_CUENTA;
             case "/admin-clientes/{id}/editar", "/admin-clientes/{id}/eliminar" -> ADMIN_CLIENTES;
+            case "/admin-empleados", "/admin-empleados/{id}/editar", "/admin-empleados/{id}/estado" -> ADMIN_EMPLEADOS;
             case "/admin-pedidos/{id}/editar", "/admin-pedidos/{id}/eliminar" -> ADMIN_PEDIDOS;
             case "/categorias-presentaciones/categorias", "/categorias-presentaciones/categorias/{id}/editar",
                  "/categorias-presentaciones/categorias/{id}/eliminar", "/categorias-presentaciones/presentaciones",

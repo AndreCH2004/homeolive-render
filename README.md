@@ -13,6 +13,19 @@ psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/02-esquema.sql
 
 Con el script 03, provisiona las cuentas autorizadas siguiendo el Word. Configura el catálogo desde Administración. El script 04 comprueba los permisos de lectura y el estado inicial.
 
+En una base PostgreSQL existente, aplica primero `05-cuenta.psql` si aún está
+pendiente y luego `06-empleados-usuarios.psql` con el propietario del esquema,
+antes de arrancar esta versión.
+
+```powershell
+psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/06-empleados-usuarios.psql
+```
+
+La migración comprueba los identificadores de acceso y muestra los IDs en caso
+de colisión. Las cuentas y los empleados existentes empiezan activos. Los
+scripts de instalación limpia ya incluyen los cambios. El administrador gestiona
+los empleados y sus cuentas desde Administración → Administrar empleados.
+
 ## Empaquetar y arrancar
 
 - `mvn clean package` construye el JAR con Tomcat embebido.

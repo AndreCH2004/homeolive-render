@@ -61,8 +61,10 @@ public class AccesoInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        boolean vigente = jdbc.get().queryForList("SELECT version_sesion FROM usuario WHERE id_usuario = ?",
-                Long.class, usuario.idUsuario()).contains(usuario.versionSesion());
+        boolean vigente = Boolean.TRUE.equals(jdbc.get().queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM usuario u JOIN empleado e USING (id_empleado)
+                    WHERE u.id_usuario = ? AND u.version_sesion = ? AND u.activo AND e.activo)
+                """, Boolean.class, usuario.idUsuario(), usuario.versionSesion()));
         if (!vigente) {
             request.getSession(false).invalidate();
             response.sendRedirect(request.getContextPath() + "/login");

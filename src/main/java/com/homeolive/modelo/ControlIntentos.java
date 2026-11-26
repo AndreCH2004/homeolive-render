@@ -48,7 +48,7 @@ public class ControlIntentos {
             }
             fallos.remove(clave);
         }
-        return fallos.size() >= MAX_IDENTIFICADORES;
+        return cuentaExiste && fallos.size() >= MAX_IDENTIFICADORES;
     }
 
     public void registrarFallo(String usuario) {

@@ -42,7 +42,8 @@ class ControlIntentosTest {
             intentos.registrarFallo("exceso", false);
         }
         assertThat(intentos.estaBloqueado("desconocido-0", false)).isFalse();
-        assertThat(intentos.estaBloqueado("otro", false)).isTrue();
+        assertThat(intentos.estaBloqueado("otro", false)).isFalse();
+        assertThat(intentos.estaBloqueado("exceso", false)).isFalse();
         assertThat(intentos.estaBloqueado("cuenta-real")).isFalse();
 
         avanzar(Duration.ofMinutes(14));

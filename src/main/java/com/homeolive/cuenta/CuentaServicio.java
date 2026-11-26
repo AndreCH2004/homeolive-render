@@ -104,7 +104,7 @@ public class CuentaServicio {
 
     public Estado estado(UsuarioSesion sesion) {
         Cuenta cuenta = cuenta(sesion.idUsuario(), false);
-        if (cuenta == null) {
+        if (cuenta == null || cuenta.version != sesion.versionSesion()) {
             return null;
         }
         Instant ahora = ahora();
@@ -225,6 +225,9 @@ public class CuentaServicio {
         if (!limites.validar(ip) || proposito == RECUPERAR_CLAVE) {
             return Resultado.error(ERROR_CODIGO);
         }
+        if (proposito == CAMBIO_CORREO) {
+            CuentasJdbc.bloquearAdministradores(jdbc);
+        }
         Cuenta cuenta = cuentaVigente(sesion);
         if (cuenta == null) {
             return Resultado.error(ERROR_CODIGO);
@@ -329,12 +332,7 @@ public class CuentaServicio {
     }
 
     private void revocar(long id, Instant ahora) {
-        jdbc.update("""
-                UPDATE otp_desafio SET invalidado_en = ?
-                 WHERE id_usuario = ? AND invalidado_en IS NULL AND usado_en IS NULL
-                """, marca(ahora), id);
-        jdbc.update("UPDATE autorizacion_clave SET usado_en = ? WHERE id_usuario = ? AND usado_en IS NULL",
-                marca(ahora), id);
+        CuentasJdbc.revocar(jdbc, id, marca(ahora));
     }
 
     private void notificar(String destino, Plantilla plantilla) {
@@ -342,10 +340,7 @@ public class CuentaServicio {
     }
 
     private boolean disponible(String destino, long id) {
-        return !Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM usuario WHERE id_usuario <> ?
-                    AND (lower(trim(correo_user)) = ? OR lower(trim(username)) = ?))
-                """, Boolean.class, id, destino, destino));
+        return !CuentasJdbc.identificadorOcupado(jdbc, destino, id);
     }
 
     private Cuenta cuentaVerificada(String destino) {
@@ -366,7 +361,8 @@ public class CuentaServicio {
     private Cuenta cuenta(long id, boolean bloquear) {
         return primera("""
                 SELECT id_usuario, correo_user, password, version_sesion, correo_verificado_en
-                 FROM usuario WHERE id_usuario = ?
+                 FROM usuario u WHERE id_usuario = ? AND activo
+                   AND EXISTS (SELECT 1 FROM empleado e WHERE e.id_empleado = u.id_empleado AND e.activo)
                 """ + (bloquear ? " FOR UPDATE" : ""), (rs, fila) -> new Cuenta(rs.getLong("id_usuario"),
                 rs.getString("correo_user"), rs.getString("password"), rs.getLong("version_sesion"),
                 rs.getTimestamp("correo_verificado_en")), id);

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(${vista}, ~{::contenido})}">
+<body>
+<th:block th:fragment="contenido">
+  <th:block th:replace="~{fragments/componentes :: avisos}"></th:block>
+
+  <section class="card">
+    <div class="table-toolbar">
+      <div th:replace="~{fragments/componentes :: buscador('tabla-empleados')}"></div>
+      <button type="button" class="button button-primary" data-modal-abrir="modal-empleado-crear">
+        <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>
+        Crear empleado
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table id="tabla-empleados">
+        <thead>
+        <tr><th>Empleado</th><th>DNI</th><th>Teléfono</th><th>Cargo</th><th>Cuenta</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="e : ${empleados}">
+          <td><strong th:text="${e.nombre()}"></strong></td>
+          <td th:text="${e.dni()}"></td>
+          <td th:text="${e.telefono() ?: '—'}"></td>
+          <td th:text="${#strings.capitalize(#strings.replace(e.cargo(), '_', ' '))}"></td>
+          <td>
+            <strong th:text="${e.username() ?: 'Sin cuenta'}"></strong>
+            <div th:if="${e.correo()}" th:text="${e.correo()}"></div>
+          </td>
+          <td th:text="${e.rol() == null ? '—' : e.rol().etiqueta()}"></td>
+          <td>
+            <div th:text="${e.empleadoActivo() ? 'Empleado activo' : 'Empleado inactivo'}"></div>
+            <div th:if="${e.idUsuario() != null}" th:text="${e.usuarioActivo() ? 'Cuenta activa' : 'Cuenta inactiva'}"></div>
+          </td>
+          <td>
+            <div class="row-actions">
+              <button type="button" aria-label="Editar"
+                      th:attr="data-modal-abrir=${e.idUsuario() == null ? 'modal-empleado-sin-cuenta' : 'modal-empleado-editar'},
+                        data-id=${e.id()},data-nombre=${e.nombre()},data-dni=${e.dni()},data-telefono=${e.telefono()},
+                        data-cargo=${e.cargo()},data-username=${e.username()},data-correo=${e.correo()},
+                        data-rol=${e.rol() == null ? '' : e.rol().claveBd()}">
+                <svg th:replace="~{fragments/iconos :: icono('edit', 18)}"></svg>
+              </button>
+              <form th:action="@{/admin-empleados/{id}/estado(id=${e.id()})}" method="post"
+                    th:attr="data-confirmar=${(e.activo() ? '¿Desactivar a ' : '¿Activar a ') + e.nombre() + '?'}">
+                <input th:replace="~{fragments/csrf :: campo}"/>
+                <input type="hidden" name="activo" th:value="${!e.activo()}"/>
+                <button type="submit" th:with="accion=${e.activo() ? 'Desactivar' : 'Activar'}"
+                        th:title="${accion}" th:attr="aria-label=${accion}">
+                  <svg th:replace="~{fragments/iconos :: icono(${e.activo() ? 'close' : 'check'}, 18)}"></svg>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <th:block th:replace="~{:: modal('modal-empleado-crear', 'Crear empleado', true, true)}"></th:block>
+  <th:block th:replace="~{:: modal('modal-empleado-editar', 'Editar empleado', false, true)}"></th:block>
+  <th:block th:replace="~{:: modal('modal-empleado-sin-cuenta', 'Editar empleado', false, false)}"></th:block>
+</th:block>
+
+<div th:fragment="modal(modalId, titulo, creando, conCuenta)" class="modal-backdrop" th:id="${modalId}" hidden="hidden">
+  <div class="modal-panel">
+    <div class="modal-heading">
+      <div><h2 th:text="${titulo}"></h2></div>
+      <button type="button" class="icon-button" aria-label="Cerrar" data-modal-cerrar="">
+        <svg th:replace="~{fragments/iconos :: icono('close', 18)}"></svg>
+      </button>
+    </div>
+    <form th:action="@{/admin-empleados}" method="post" th:attr="data-base=@{/admin-empleados}" data-enviar="real">
+      <input th:replace="~{fragments/csrf :: campo}"/>
+      <div class="modal-fields">
+        <label class="field"><span>Nombre y apellidos</span><input name="nombre" maxlength="100" required="required"/></label>
+        <label class="field"><span>DNI</span><input name="dni" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" required="required"/></label>
+        <label class="field"><span>Teléfono</span><input name="telefono" maxlength="15" inputmode="tel" th:required="${creando}"/></label>
+        <label class="field">
+          <span>Cargo</span>
+          <select name="cargo" th:required="${!creando}">
+            <option th:if="${creando}" value="">Según el rol</option>
+            <option th:each="cargo : ${cargos}" th:value="${cargo}"
+                    th:text="${#strings.capitalize(#strings.replace(cargo, '_', ' '))}"></option>
+          </select>
+        </label>
+        <th:block th:if="${conCuenta}">
+          <label class="field"><span>Usuario</span><input name="username" maxlength="50" required="required"/></label>
+          <label class="field"><span>Correo</span><input name="correo" type="email" maxlength="200" required="required"/></label>
+          <label class="field">
+            <span>Rol de acceso</span>
+            <select name="rol" required="required">
+              <option value="">Selecciona un rol</option>
+              <option th:each="rol : ${roles}" th:value="${rol.claveBd()}" th:text="${rol.etiqueta()}"></option>
+            </select>
+          </label>
+        </th:block>
+        <label class="field" th:if="${creando}">
+          <span>Contraseña inicial</span>
+          <input name="clave" type="password" minlength="12" autocomplete="new-password" required="required"/>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-ghost" data-modal-cerrar="">Cancelar</button>
+        <button type="submit" class="button button-primary" th:text="${creando ? 'Crear empleado' : 'Guardar cambios'}"></button>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

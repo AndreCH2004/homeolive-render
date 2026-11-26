@@ -24,6 +24,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -100,6 +102,19 @@ class AutenticacionModeloTest {
                 .hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
         assertThatThrownBy(() -> modelo.autenticar("", "x")).hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
         assertThatThrownBy(() -> modelo.autenticar("gestor", "")).hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
+    }
+
+    @Test
+    void laCuentaInactivaFallaConElMensajeGenericoYUnaComparacionBcrypt() {
+        var bcrypt = spy(new BCryptPasswordEncoder());
+        var autenticacion = new AutenticacionModelo(usuarios, bcrypt, new ControlIntentos(reloj));
+        when(usuarios.buscarPorUsernameOCorreo("inactivo")).thenReturn(Optional.of(
+                new Usuario(9L, "inactivo", "inactivo@example.test", hash, Rol.VENDEDOR, 9L, "Juan Pérez", 0, false)));
+
+        assertThatThrownBy(() -> autenticacion.autenticar("inactivo", "Clave-Segura-1"))
+                .hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
+        verify(bcrypt).matches(org.mockito.ArgumentMatchers.eq("Clave-Segura-1"),
+                org.mockito.ArgumentMatchers.startsWith("$2"));
     }
 
     @Test

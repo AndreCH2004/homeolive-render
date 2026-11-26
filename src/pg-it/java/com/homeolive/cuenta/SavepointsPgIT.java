@@ -109,6 +109,32 @@ class SavepointsPgIT {
     }
 
     @Test
+    void laMigracionDeEmpleadosSePuedeAplicarDosVecesSobreLaInstalacionLimpia() {
+        assertThat(jdbc.queryForList("""
+                SELECT table_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'activo'
+                  AND is_nullable = 'NO' AND column_default = 'true'
+                """, String.class)).containsExactlyInAnyOrder("empleado", "usuario");
+        assertThat(jdbc.queryForList("""
+                SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+                """, String.class)).contains("uq_usuario_username_normalizado", "idx_medicina_presentacion",
+                "idx_detalle_medicina", "idx_empaquetado_empleado", "idx_consume_empaquetado",
+                "idx_consume_insumo", "idx_empaquetado_ultimo", "idx_auditoria_empleado", "idx_auditoria_actor");
+        assertThat(jdbc.queryForObject("""
+                SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+                  AND indexname = 'idx_empaquetado_ultimo'
+                """, String.class)).contains("(id_pedido, id_empaquetado DESC)");
+        var actor = crearUsuario("actor_migracion", "12345680", "actor-migracion@example.test");
+        assertThat(jdbc.queryForObject("""
+                SELECT u.activo AND e.activo FROM usuario u JOIN empleado e USING (id_empleado)
+                WHERE id_usuario = ?
+                """, Boolean.class, actor.idUsuario())).isTrue();
+        assertThat(jdbc.update("""
+                INSERT INTO auditoria_empleado (id_empleado, id_actor, accion) VALUES (?, ?, 'CREAR')
+                """, actor.idEmpleado(), actor.idUsuario())).isEqualTo(1);
+    }
+
+    @Test
     void reproduceLaPerdidaDelSavepointConCleanupActivado() {
         assertThat(datos.getDataSourceProperties()).containsEntry("autosave", "always")
                 .containsEntry("cleanupSavepoints", "false");
@@ -318,7 +344,8 @@ class SavepointsPgIT {
                  var sentencia = conexion.createStatement()) {
                 sentencia.execute("CREATE ROLE homeolive_app LOGIN PASSWORD '" + CLAVE_BD_PRUEBA + "'");
                 // JDBC conserva BEGIN/COMMIT y los bloques DO. ON_ERROR_STOP equivale a propagar SQLException.
-                for (String archivo : List.of("02-esquema.sql", "05-cuenta.psql")) {
+                for (String archivo : List.of("02-esquema.sql", "05-cuenta.psql",
+                        "06-empleados-usuarios.psql", "06-empleados-usuarios.psql")) {
                     String sql = Files.readString(Path.of("despliegue", "sql", archivo))
                             .replaceFirst("(?m)^\\\\set ON_ERROR_STOP on\\R", "");
                     sentencia.execute(sql);

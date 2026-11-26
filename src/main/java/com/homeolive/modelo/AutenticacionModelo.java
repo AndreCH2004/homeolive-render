@@ -2,10 +2,10 @@ package com.homeolive.modelo;
 
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.dao.UsuarioDao;
-import com.homeolive.modelo.Usuario;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -38,20 +38,21 @@ public class AutenticacionModelo {
         if (id.isEmpty() || clave == null || clave.isEmpty()) {
             throw new ReglaNegocioException(MENSAJE_GENERICO);
         }
-        Optional<Usuario> encontrado = usuarios.buscarPorUsernameOCorreo(id);
-        String claveCuenta = encontrado.map(u -> u.username().toLowerCase(Locale.ROOT)).orElse(id);
-        if (intentos.estaBloqueado(claveCuenta, encontrado.isPresent())) {
+        Optional<Usuario> encontrado = usuarios.buscarPorUsernameOCorreo(id).filter(Usuario::activo);
+        boolean claveAdmisible = clave.getBytes(StandardCharsets.UTF_8).length <= 72;
+        String candidato = claveAdmisible ? clave : "clave-inexistente";
+        String claveCuenta = encontrado.map(u -> u.username().trim().toLowerCase(Locale.ROOT)).orElse(id);
+        boolean bloqueado = intentos.estaBloqueado(claveCuenta, encontrado.isPresent());
+        if (bloqueado && encontrado.isPresent()) {
             throw new ReglaNegocioException(MENSAJE_BLOQUEO);
         }
 
-        boolean correcto;
-        if (encontrado.isPresent()) {
-            correcto = codificador.matches(clave, encontrado.get().passwordHash());
-        } else {
-            codificador.matches(clave, hashFicticio);
-            correcto = false;
+        String hash = encontrado.map(Usuario::passwordHash).orElse(hashFicticio);
+        boolean coincide = codificador.matches(candidato, hash);
+        if (bloqueado) {
+            throw new ReglaNegocioException(MENSAJE_BLOQUEO);
         }
-        if (!correcto) {
+        if (!coincide || !claveAdmisible || encontrado.isEmpty()) {
             intentos.registrarFallo(claveCuenta, encontrado.isPresent());
             throw new ReglaNegocioException(MENSAJE_GENERICO);
         }

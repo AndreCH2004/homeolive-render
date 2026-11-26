@@ -25,7 +25,7 @@ public enum Rol {
     ADMINISTRADOR("Administrador", "administrador",
             Vista.INICIO, Vista.ADMIN_CLIENTES, Vista.ADMIN_PEDIDOS, Vista.CATEGORIAS_PRESENTACIONES,
             Vista.CLIENTES_PEDIDOS, Vista.RESUMEN_PEDIDOS, Vista.RESUMEN_VENTAS,
-            Vista.ENVIOS_PENDIENTES, Vista.REGISTRO_PEDIDOS, Vista.PEDIDOS_PENDIENTES);
+            Vista.ENVIOS_PENDIENTES, Vista.REGISTRO_PEDIDOS, Vista.PEDIDOS_PENDIENTES, Vista.ADMIN_EMPLEADOS);
 
     private final String etiqueta;
     private final String claveBd;

@@ -29,7 +29,7 @@ public class UsuarioDaoJdbc implements UsuarioDao {
         String clave = identificador == null ? "" : identificador.trim().toLowerCase(Locale.ROOT);
         var encontrados = jdbc.query("""
                 SELECT u.id_usuario, u.username, u.correo_user, u.password, u.rol_sistema,
-                       u.id_empleado, e.nombre_empleado, u.version_sesion
+                       u.id_empleado, e.nombre_empleado, u.version_sesion, (u.activo AND e.activo) AS activo
                 FROM usuario u
                 JOIN empleado e ON e.id_empleado = u.id_empleado
                 WHERE LOWER(TRIM(u.username)) = :clave OR LOWER(TRIM(u.correo_user)) = :clave
@@ -44,7 +44,7 @@ public class UsuarioDaoJdbc implements UsuarioDao {
                     rs.getString("password"),
                     rol,
                     rs.getLong("id_empleado"),
-                    rs.getString("nombre_empleado"), rs.getLong("version_sesion"));
+                    rs.getString("nombre_empleado"), rs.getLong("version_sesion"), rs.getBoolean("activo"));
         });
         if (encontrados.size() > 1) {
             log.warn("Identificador ambiguo en cuentas con ids {}", encontrados.stream().map(Usuario::id).toList());
