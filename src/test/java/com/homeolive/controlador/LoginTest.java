@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.servlet.resource.ResourceUrlProvider;
 
@@ -52,6 +53,26 @@ class LoginTest extends PruebaIntegracion {
         }
         mvc.perform(get("/img/curenci-logo.jpg")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "max-age=604800, public"));
+    }
+
+    @Test
+    void unaCuentaConCoste12SeRecifraAlEntrarSinCerrarSesionesNiCambiarLaClave() throws Exception {
+        String coste12 = new BCryptPasswordEncoder(12).encode(clavePrueba);
+        jdbc.update("UPDATE usuario SET password = ? WHERE username = 'gestor'", coste12);
+        long version = jdbc.queryForObject("SELECT version_sesion FROM usuario WHERE username = 'gestor'", Long.class);
+
+        mvc.perform(post("/login").param("usuario", "gestor").param("clave", clavePrueba))
+                .andExpect(redirectedUrl("/inicio"));
+
+        String guardado = jdbc.queryForObject("SELECT password FROM usuario WHERE username = 'gestor'", String.class);
+        assertThat(guardado).startsWith("$2a$10$").isNotEqualTo(coste12);
+        assertThat(jdbc.queryForObject("SELECT version_sesion FROM usuario WHERE username = 'gestor'", Long.class))
+                .isEqualTo(version);
+        // La misma contraseña sigue funcionando y ya no se vuelve a recifrar.
+        mvc.perform(post("/login").param("usuario", "gestor").param("clave", clavePrueba))
+                .andExpect(redirectedUrl("/inicio"));
+        assertThat(jdbc.queryForObject("SELECT password FROM usuario WHERE username = 'gestor'", String.class))
+                .isEqualTo(guardado);
     }
 
     @Test

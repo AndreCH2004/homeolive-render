@@ -18,8 +18,14 @@ public class AplicacionConfig {
         return Clock.system(Zona.LIMA);
     }
 
+    /**
+     * Coste de BCrypt para los hashes nuevos. Las contraseñas guardadas con otro coste se vuelven a cifrar
+     * con este en el siguiente inicio de sesión correcto (ver AutenticacionModelo).
+     */
+    public static final int COSTE_BCRYPT = 10;
+
     @Bean
     public PasswordEncoder codificadorClaves() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(COSTE_BCRYPT);
     }
 }

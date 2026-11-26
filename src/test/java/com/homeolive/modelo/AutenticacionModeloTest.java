@@ -9,10 +9,12 @@ import com.homeolive.modelo.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -24,6 +26,10 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,6 +79,56 @@ class AutenticacionModeloTest {
         when(usuarios.buscarPorUsernameOCorreo("gestor@curenci.pe")).thenReturn(Optional.of(
                 new Usuario(4L, "gestor", "gestor@curenci.pe", hash, Rol.GESTOR_ENVIOS, 4L, "Jorge Palacios Nuñez")));
         when(usuarios.buscarPorUsernameOCorreo("nadie")).thenReturn(Optional.empty());
+    }
+
+    private Usuario cuentaConHash(String hashGuardado) {
+        Usuario cuenta = new Usuario(9L, "legado", "legado@curenci.pe", hashGuardado, Rol.VENDEDOR, 9L, "Cuenta Legado");
+        when(usuarios.buscarPorUsernameOCorreo("legado")).thenReturn(Optional.of(cuenta));
+        return cuenta;
+    }
+
+    @Test
+    void unHashDeCosteDistintoSeRecifraConCoste10TrasUnLoginCorrecto() {
+        String coste12 = new BCryptPasswordEncoder(12).encode("Clave-Legada-1");
+        cuentaConHash(coste12);
+        when(usuarios.reemplazarHash(eq(9L), eq(coste12), anyString())).thenReturn(true);
+
+        modelo.autenticar("legado", "Clave-Legada-1");
+
+        ArgumentCaptor<String> nuevo = ArgumentCaptor.forClass(String.class);
+        verify(usuarios).reemplazarHash(eq(9L), eq(coste12), nuevo.capture());
+        assertThat(nuevo.getValue()).startsWith("$2a$10$");
+        assertThat(codificador.matches("Clave-Legada-1", nuevo.getValue())).isTrue();
+    }
+
+    @Test
+    void noSeRecifraConClaveIncorrectaNiSiYaTieneElCosteConfigurado() {
+        cuentaConHash(new BCryptPasswordEncoder(12).encode("Clave-Legada-1"));
+        assertThatThrownBy(() -> modelo.autenticar("legado", "otra-clave"))
+                .hasMessage(AutenticacionModelo.MENSAJE_GENERICO);
+
+        modelo.autenticar("gestor", "Clave-Segura-1");
+
+        verify(usuarios, never()).reemplazarHash(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void unFalloAlRecifrarNoImpideIniciarSesion() {
+        String coste12 = new BCryptPasswordEncoder(12).encode("Clave-Legada-1");
+        cuentaConHash(coste12);
+        when(usuarios.reemplazarHash(anyLong(), anyString(), anyString()))
+                .thenThrow(new DataAccessResourceFailureException("sin conexión"));
+
+        assertThat(modelo.autenticar("legado", "Clave-Legada-1").username()).isEqualTo("legado");
+    }
+
+    @Test
+    void detectaElCosteDelHashBcrypt() {
+        assertThat(AutenticacionModelo.requiereRecifrado("$2a$12$abcdefghijklmnopqrstuv")).isTrue();
+        assertThat(AutenticacionModelo.requiereRecifrado("$2b$12$abcdefghijklmnopqrstuv")).isTrue();
+        assertThat(AutenticacionModelo.requiereRecifrado("$2a$10$abcdefghijklmnopqrstuv")).isFalse();
+        assertThat(AutenticacionModelo.requiereRecifrado("no-es-bcrypt")).isFalse();
+        assertThat(AutenticacionModelo.requiereRecifrado(null)).isFalse();
     }
 
     @Test

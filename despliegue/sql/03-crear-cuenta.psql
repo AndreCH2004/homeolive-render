@@ -21,6 +21,6 @@ WITH empleado_nuevo AS (
     RETURNING id_empleado
 )
 INSERT INTO usuario (username, correo_user, password, rol_sistema, id_empleado)
-SELECT lower(trim(:'usuario')), lower(trim(:'correo')), crypt(clave, gen_salt('bf', 12)), rol, id_empleado
+SELECT lower(trim(:'usuario')), lower(trim(:'correo')), crypt(clave, gen_salt('bf', 10)), rol, id_empleado
 FROM empleado_nuevo CROSS JOIN nueva_cuenta;
 COMMIT;

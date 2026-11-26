@@ -67,4 +67,15 @@ public class UsuarioDaoJdbc implements UsuarioDao {
                 .addValue("empleado", idEmpleado), claves);
         return ClavesGeneradas.id(claves, "id_usuario");
     }
+
+    @Override
+    public boolean reemplazarHash(long idUsuario, String anterior, String nuevo) {
+        return jdbc.update("""
+                UPDATE usuario SET password = :nuevo
+                WHERE id_usuario = :id AND password = :anterior
+                """, new MapSqlParameterSource()
+                .addValue("id", idUsuario)
+                .addValue("anterior", anterior)
+                .addValue("nuevo", nuevo)) > 0;
+    }
 }
