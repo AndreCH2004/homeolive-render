@@ -8,6 +8,7 @@ import com.homeolive.modelo.Presentacion;
 import com.homeolive.modelo.PresentacionModelo;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.mock.web.MockHttpSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Vista categorias-presentaciones: crear, editar y eliminar (lógicamente) categorías y presentaciones. */
+@Sql("/pedidos-prueba.sql")
 class CategoriasPresentacionesTest extends PruebaIntegracion {
 
     private static final String RUTA = "/categorias-presentaciones";

@@ -4,10 +4,7 @@ import org.springframework.jdbc.support.KeyHolder;
 
 import java.util.Map;
 
-/**
- * Lee la clave autogenerada de un INSERT. H2 2.x devuelve también las columnas con valor por defecto
- * (por ejemplo, las fechas), por eso no se usa {@code getKey()}: se busca la columna por su nombre.
- */
+/** Lee por nombre la clave autogenerada entre las columnas devueltas por PostgreSQL. */
 final class ClavesGeneradas {
 
     private ClavesGeneradas() {

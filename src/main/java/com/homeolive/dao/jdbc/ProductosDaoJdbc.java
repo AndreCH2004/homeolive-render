@@ -1,5 +1,8 @@
 package com.homeolive.dao.jdbc;
 
+import static com.homeolive.dao.jdbc.ValoresJdbc.intNullable;
+import static com.homeolive.dao.jdbc.ValoresJdbc.longNullable;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -32,7 +35,7 @@ public class ProductosDaoJdbc {
                 SELECT p.id_producto, p.nombre_producto, p.id_categoria, c.nombre_categoria, p.activo
                 FROM producto p LEFT JOIN categoria_producto c USING (id_categoria)
                 ORDER BY LOWER(p.nombre_producto), p.id_producto
-                """, (rs, fila) -> new Producto(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class),
+                """, (rs, fila) -> new Producto(rs.getLong(1), rs.getString(2), longNullable(rs, 3),
                 rs.getString(4), rs.getBoolean(5)));
     }
 
@@ -67,9 +70,9 @@ public class ProductosDaoJdbc {
                 WHERE p.id_producto = ? AND (m.id_medicina_talonario IS NOT NULL
                     OR (cp.id_categoria = p.id_categoria AND cp.activo AND c.activo))
                 ORDER BY cp.presentacion, cp.unidad_medida, cp.id_presentacion
-                """, (rs, fila) -> new Combinacion(rs.getObject(1, Long.class), rs.getLong(2),
+                """, (rs, fila) -> new Combinacion(longNullable(rs, 1), rs.getLong(2),
                 rs.getInt(3) + " " + rs.getString(4), rs.getBigDecimal(5), rs.getBoolean(6),
-                rs.getBoolean(7), rs.getObject(8, Integer.class), rs.getObject(9, Integer.class)), producto);
+                rs.getBoolean(7), intNullable(rs, 8), intNullable(rs, 9)), producto);
     }
 
     public boolean bloquearProducto(long id) {

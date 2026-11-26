@@ -1,5 +1,6 @@
 package com.homeolive.controlador;
 
+import com.homeolive.pruebas.ConPostgresDePrueba;
 import com.homeolive.acceso.CsrfFiltro;
 import com.homeolive.acceso.Rol;
 import com.homeolive.acceso.UsuarioSesion;
@@ -25,7 +26,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,8 +54,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:flujos_cuenta;DB_CLOSE_DELAY=-1",
-        "homeolive.demo.datos=false", "homeolive.otp.max-intentos=3"})
+@ConPostgresDePrueba
+@SpringBootTest(properties = "homeolive.otp.max-intentos=3")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class CuentaFlujosTest {
 
@@ -75,7 +75,7 @@ class CuentaFlujosTest {
     @Autowired private RelojPrueba reloj;
     @Autowired private com.homeolive.cuenta.LimpiezaCuenta limpieza;
     @MockitoBean private ServicioCorreo correo;
-    @Value("${homeolive.demo.password}") private String claveDemo;
+    @Value("${homeolive.pruebas.password}") private String clavePrueba;
 
     private final BlockingQueue<MensajeCorreo> enviados = new LinkedBlockingQueue<>();
     private Cuenta prueba;
@@ -91,20 +91,6 @@ class CuentaFlujosTest {
             enviados.add(llamada.getArgument(0));
             return new ResultadoEnvio(true, "simulado");
         });
-    }
-
-    @AfterEach
-    void limpiarCuentasCreadasParaLaPrueba() {
-        for (Cuenta cuenta : new Cuenta[]{prueba, otra}) {
-            if (cuenta == null) {
-                continue;
-            }
-            jdbc.update("DELETE FROM autorizacion_clave WHERE id_usuario = ?", cuenta.id());
-            jdbc.update("DELETE FROM otp_desafio WHERE id_usuario = ?", cuenta.id());
-            jdbc.update("DELETE FROM limite_solicitud WHERE clave = ?", "otp:usuario:" + cuenta.id());
-            jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", cuenta.id());
-            jdbc.update("DELETE FROM empleado WHERE id_empleado = ?", cuenta.empleado());
-        }
     }
 
     @Test
@@ -287,7 +273,7 @@ class CuentaFlujosTest {
                 case GESTOR_ENVIOS -> "gestor";
                 case ADMINISTRADOR -> "admin";
             };
-            mvc.perform(get(CUENTA).session(entrar(usuario, claveDemo))).andExpect(status().isOk())
+            mvc.perform(get(CUENTA).session(entrar(usuario, clavePrueba))).andExpect(status().isOk())
                     .andExpect(content().string(containsString(rol.etiqueta())));
         }
     }

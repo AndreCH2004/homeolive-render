@@ -33,7 +33,7 @@ class AdminEmpleadosTest extends PruebaIntegracion {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PasswordEncoder encoder;
     @Autowired private CuentaServicio cuentas;
-    @Value("${homeolive.demo.password}") private String claveDemo;
+    @Value("${homeolive.pruebas.password}") private String clavePrueba;
 
     @Test
     void creaListaEditaDesactivaYReactivaConAuditoria() throws Exception {
@@ -164,12 +164,12 @@ class AdminEmpleadosTest extends PruebaIntegracion {
             jdbc.update("UPDATE empleado SET activo = FALSE WHERE id_empleado = ?", cuenta.idEmpleado());
         }
         assertThat(cuentas.estado(vendedor)).isNull();
-        assertThat(cuentas.cambiarClave(vendedor, claveDemo, CLAVE, CLAVE).error()).isNotNull();
+        assertThat(cuentas.cambiarClave(vendedor, clavePrueba, CLAVE, CLAVE).error()).isNotNull();
         cuentas.emitirRecuperacion(cuenta.correo());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM otp_desafio WHERE id_usuario = ?", Integer.class, cuenta.id()))
                 .isZero();
         assertThat(cuentas.confirmarRecuperacion(cuenta.correo(), "123456", "192.0.2.16")).isNull();
-        mvc.perform(post("/login").param("usuario", vendedor.username()).param("clave", claveDemo))
+        mvc.perform(post("/login").param("usuario", vendedor.username()).param("clave", clavePrueba))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("incorrectos")));
         mvc.perform(get("/mi-cuenta").session(sesion)).andExpect(redirectedUrl("/login"));
     }

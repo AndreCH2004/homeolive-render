@@ -1,5 +1,7 @@
 package com.homeolive.modelo;
 
+import static com.homeolive.dao.jdbc.ValoresJdbc.longNullable;
+
 import com.homeolive.acceso.Rol;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.cuenta.CuentaServicio;
@@ -192,7 +194,7 @@ public class EmpleadoModelo {
     private List<Ficha> consultar(String sql, Object... argumentos) {
         return jdbc.query(sql, (rs, fila) -> new Ficha(rs.getLong("id_empleado"),
                 rs.getString("nombre_empleado"), rs.getString("dni_empleado"), rs.getString("telefono_empleado"),
-                rs.getString("cargo"), rs.getBoolean("empleado_activo"), rs.getObject("id_usuario", Long.class),
+                rs.getString("cargo"), rs.getBoolean("empleado_activo"), longNullable(rs, "id_usuario"),
                 rs.getString("username"), rs.getString("correo_user"),
                 Rol.deClaveBd(rs.getString("rol_sistema")).orElse(null), rs.getBoolean("usuario_activo")), argumentos);
     }

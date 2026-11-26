@@ -4,6 +4,7 @@ import com.homeolive.acceso.Rol;
 import com.homeolive.modelo.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.mock.web.MockHttpSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,6 +14,7 @@ import static com.homeolive.controlador.PeticionesConCsrf.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** CRUD del administrador sobre clientes y pedidos. */
+@Sql("/pedidos-prueba.sql")
 class AdministracionTest extends PruebaIntegracion {
 
     @Autowired private ClienteModelo clientes;
@@ -48,8 +50,8 @@ class AdministracionTest extends PruebaIntegracion {
     void rechazaDniRepetidoYDatosInvalidos() throws Exception {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
         mvc.perform(post("/admin-clientes").session(admin).param("nombre", "Otra Persona")
-                        .param("dni", "72541863").param("telefono", "955111222").param("ubicacion", "Lima"))
-                .andExpect(flash().attribute("error", containsString("Ya existe un cliente con el DNI 72541863")));
+                        .param("dni", "00000101").param("telefono", "955111222").param("ubicacion", "Lima"))
+                .andExpect(flash().attribute("error", containsString("Ya existe un cliente con el DNI 00000101")));
         mvc.perform(post("/admin-clientes").session(admin).param("nombre", "Otra Persona")
                         .param("dni", "ABC").param("telefono", "955111222").param("ubicacion", "Lima"))
                 .andExpect(flash().attribute("error", containsString("8 dígitos")));
@@ -57,7 +59,7 @@ class AdministracionTest extends PruebaIntegracion {
 
     @Test
     void noEliminaUnClienteQueTienePedidos() throws Exception {
-        Cliente maria = porDni("72541863");
+        Cliente maria = porDni("00000101");
         mvc.perform(post("/admin-clientes/" + maria.id() + "/eliminar").session(entrarComo(Rol.ADMINISTRADOR)))
                 .andExpect(flash().attribute("error", containsString("No se puede eliminar")));
         assertThat(clientes.obtener(maria.id())).isNotNull();
@@ -66,22 +68,22 @@ class AdministracionTest extends PruebaIntegracion {
     @Test
     void creaUnPedidoParaUnClienteConProductosDeDistintasCategorias() throws Exception {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
-        Cliente maria = porDni("72541863");
+        Cliente maria = porDni("00000101");
         int antes = pedidos.listarPorCliente(maria.id()).size();
 
         mvc.perform(post("/admin-pedidos").session(admin).param("cliente", String.valueOf(maria.id()))
                         .param("ubicacion", "Lima").param("envio", "Motorizado")
                         .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                        .param("producto", "Flores de Bach").param("cantidad", "3")
+                        .param("producto", "Flores de Prueba").param("cantidad", "3")
                         .param("presentacion", String.valueOf(idPresentacion("Spirulina", "45 gr")))
-                        .param("producto", "").param("cantidad", "1"))
+                        .param("producto", "Spirulina de Prueba").param("cantidad", "1"))
                 .andExpect(flash().attribute("mensaje", containsString("creado")));
 
         Pedido nuevo = pedidos.listarPorCliente(maria.id()).get(0);
         assertThat(pedidos.listarPorCliente(maria.id())).hasSize(antes + 1);
         assertThat(nuevo.estado()).isEqualTo(EstadoPedido.EN_PREPARACION);
         assertThat(nuevo.monto()).isEqualByComparingTo("162.00");
-        assertThat(nuevo.items()).extracting(i -> i.producto()).containsExactly("Flores de Bach", "Spirulina");
+        assertThat(nuevo.items()).extracting(i -> i.producto()).containsExactly("Flores de Prueba", "Spirulina de Prueba");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.homeolive.controlador;
 
+import com.homeolive.pruebas.ConPostgresDePrueba;
 import com.homeolive.acceso.Rol;
 import com.homeolive.dao.PresentacionDao;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +17,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Base de las pruebas de integración: arranca la aplicación completa (controladores, Model, DAO y la
- * base H2 en memoria con sus datos) e inicia sesión de verdad con usuario y contraseña. Cada prueba se
+ * base PostgreSQL embebida con datos de prueba) e inicia sesión de verdad con usuario y contraseña. Cada prueba se
  * ejecuta en una transacción que se revierte al terminar, así no se contaminan entre sí.
  */
+@ConPostgresDePrueba
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -26,7 +28,7 @@ abstract class PruebaIntegracion {
 
     @Autowired protected MockMvc mvc;
     @Autowired protected PresentacionDao presentacionesDao;
-    @Value("${homeolive.demo.password}") private String claveDemo;
+    @Value("${homeolive.pruebas.password}") private String clavePrueba;
 
     protected MockHttpSession entrarComo(Rol rol) throws Exception {
         String usuario = switch (rol) {
@@ -36,7 +38,7 @@ abstract class PruebaIntegracion {
             case GESTOR_ENVIOS -> "gestor";
             case ADMINISTRADOR -> "admin";
         };
-        MvcResult resultado = mvc.perform(post("/login").param("usuario", usuario).param("clave", claveDemo))
+        MvcResult resultado = mvc.perform(post("/login").param("usuario", usuario).param("clave", clavePrueba))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
         return (MockHttpSession) resultado.getRequest().getSession(false);

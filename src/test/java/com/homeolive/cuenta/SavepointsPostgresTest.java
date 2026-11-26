@@ -1,5 +1,7 @@
 package com.homeolive.cuenta;
 
+import com.homeolive.pruebas.ConPostgresDePrueba;
+import com.homeolive.pruebas.PostgresDePrueba;
 import com.homeolive.acceso.Rol;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.correo.MensajeCorreo;
@@ -12,7 +14,6 @@ import com.homeolive.modelo.PedidoModelo;
 import com.homeolive.modelo.SolicitudPedido;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,9 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -30,19 +28,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -67,21 +58,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/postgres",
-        "spring.datasource.username=homeolive_app",
-        "spring.datasource.password=" + SavepointsPgIT.CLAVE_BD_PRUEBA,
-        "spring.datasource.hikari.maximum-pool-size=8",
-        "homeolive.correo.brevo-api-key=",
-        "homeolive.otp.hmac-secret=secreto-exclusivo-de-pruebas-postgresql",
-        "homeolive.otp.limite-usuario=3"
-})
-@Import(SavepointsPgIT.EsquemaLocal.class)
-@ActiveProfiles("postgres")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class SavepointsPgIT {
+@ConPostgresDePrueba
+@SpringBootTest(properties = {"spring.datasource.hikari.maximum-pool-size=8", "homeolive.otp.limite-usuario=3"})
+class SavepointsPostgresTest {
 
-    static final String CLAVE_BD_PRUEBA = "clave-local-de-prueba-pg";
     private static final String ACTUAL = "clave-inicial-de-prueba";
     private static final String NUEVA = "clave-nueva-de-prueba";
     private static final String IP = "192.0.2.10";
@@ -109,7 +89,10 @@ class SavepointsPgIT {
     }
 
     @Test
-    void laMigracionDeCatalogoSePuedeAplicarDosVecesSobreLaInstalacionLimpia() {
+    void laMigracionDeCatalogoSePuedeAplicarDosVecesSobreLaInstalacionLimpia() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            PostgresDePrueba.aplicarMigracion("07-catalogo-inventario.psql");
+        }
         assertThat(jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = 'movimiento_inventario'
@@ -126,7 +109,11 @@ class SavepointsPgIT {
     }
 
     @Test
-    void laMigracionDeEmpleadosSePuedeAplicarDosVecesSobreLaInstalacionLimpia() {
+    void laMigracionDeEmpleadosSePuedeAplicarDosVecesSobreLaInstalacionLimpia() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            PostgresDePrueba.aplicarMigracion("05-cuenta.psql");
+            PostgresDePrueba.aplicarMigracion("06-empleados-usuarios.psql");
+        }
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.columns
                 WHERE table_schema = 'public' AND column_name = 'activo'
@@ -344,40 +331,4 @@ class SavepointsPgIT {
         }
     }
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class EsquemaLocal {
-        @Bean
-        DynamicPropertyRegistrar urlLocal(EmbeddedPostgres postgres) {
-            return propiedades -> propiedades.add("spring.datasource.url",
-                    () -> "jdbc:postgresql://127.0.0.1:" + postgres.getPort() + "/postgres");
-        }
-
-        @Bean(destroyMethod = "close")
-        EmbeddedPostgres postgres() throws IOException, SQLException {
-            var postgres = EmbeddedPostgres.builder()
-                    .setServerConfig("listen_addresses", "127.0.0.1")
-                    .setServerConfig("lc_messages", "C")
-                    .start();
-            try (var conexion = postgres.getPostgresDatabase().getConnection();
-                 var sentencia = conexion.createStatement()) {
-                sentencia.execute("CREATE ROLE homeolive_app LOGIN PASSWORD '" + CLAVE_BD_PRUEBA + "'");
-                // JDBC conserva BEGIN/COMMIT y los bloques DO. ON_ERROR_STOP equivale a propagar SQLException.
-                for (String archivo : List.of("02-esquema.sql", "05-cuenta.psql",
-                        "06-empleados-usuarios.psql", "06-empleados-usuarios.psql",
-                        "07-catalogo-inventario.psql", "07-catalogo-inventario.psql")) {
-                    String sql = Files.readString(Path.of("despliegue", "sql", archivo))
-                            .replaceFirst("(?m)^\\\\set ON_ERROR_STOP on\\R", "");
-                    sentencia.execute(sql);
-                }
-                return postgres;
-            } catch (IOException | SQLException | RuntimeException e) {
-                try {
-                    postgres.close();
-                } catch (IOException cierre) {
-                    e.addSuppressed(cierre);
-                }
-                throw e;
-            }
-        }
-    }
 }

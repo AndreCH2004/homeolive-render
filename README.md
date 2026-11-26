@@ -4,63 +4,65 @@ Sistema web interno de gestión de pedidos y envíos. Requiere Java 17, Maven y 
 
 ## Instalar la base
 
-Desde la raíz del proyecto, ejecuta:
+Desde la raíz del proyecto, ejecuta estos comandos con el usuario que será propietario del esquema.
 
 ```powershell
-psql -X -h localhost -U postgres -d postgres -f despliegue/sql/01-crear-base.psql
-psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/02-esquema.sql
+psql -X -h 127.0.0.1 -U postgres -d postgres -f despliegue/sql/01-crear-base.psql
+psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/02-esquema.sql
 ```
 
-Con el script 03, provisiona las cuentas autorizadas siguiendo el Word. Configura el catálogo desde Administración. El script 04 comprueba los permisos de lectura y el estado inicial.
+El paso 01 crea la base y el rol de aplicación. El paso 02 aplica el esquema de
+`src/main/resources/schema.sql` y concede permisos a `homeolive_app`.
+Aprovisiona las cuentas autorizadas con el script 03 siguiendo la guía Word y
+comprueba la instalación con el script 04. Configura el catálogo desde Administración.
 
-En una base PostgreSQL existente, aplica primero `05-cuenta.psql` si aún está
-pendiente y luego `06-empleados-usuarios.psql` y `07-catalogo-inventario.psql` con el propietario del esquema,
-antes de arrancar esta versión.
+### Actualizar una base existente
+
+Ejecuta las migraciones pendientes en este orden con el propietario del esquema antes de arrancar la aplicación.
 
 ```powershell
-psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/06-empleados-usuarios.psql
-psql -X -h localhost -U postgres -d homeolive -f despliegue/sql/07-catalogo-inventario.psql
+psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/05-cuenta.psql
+psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/06-empleados-usuarios.psql
+psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/07-catalogo-inventario.psql
 ```
 
-La migración comprueba los identificadores de acceso y muestra los IDs en caso
-de colisión. Las cuentas y los empleados existentes empiezan activos. Los
-scripts de instalación limpia ya incluyen los cambios. El administrador gestiona
-los empleados y sus cuentas desde Administración → Administrar empleados.
+La instalación limpia ya incluye esos cambios. Las cuentas y los empleados
+existentes empiezan activos. El administrador los gestiona desde Administración → Administrar empleados.
 
 ## Empaquetar y arrancar
 
-- `mvn clean package` construye el JAR con Tomcat embebido.
-- El perfil `postgres` habilita PostgreSQL para ensayo local con HTTP. Define `HOMEOLIVE_DB_PASSWORD` y, si corresponde, `HOMEOLIVE_DB_URL` y `HOMEOLIVE_DB_USER`.
-- Establece `SPRING_PROFILES_ACTIVE=postgres` y ejecuta `java -jar target/homeolive-web-0.0.1-SNAPSHOT.jar`. Abre http://127.0.0.1:5555/login.
-- Para el VPS usa `SPRING_PROFILES_ACTIVE=prod` y un proxy HTTPS hacia el puerto interno 5555.
-- Como alternativa, `mvn -Ptomcat-externo clean package` genera el WAR. Despliega como `ROOT.war` en una instancia dedicada de Tomcat 10.1.
-- Sin perfil activo, el programa conserva el entorno de desarrollo H2 local con datos de demostración. Las pruebas originales utilizan H2.
+- `mvn clean package` genera el JAR con Tomcat embebido.
+- Define `HOMEOLIVE_DB_PASSWORD` con la contraseña del rol de aplicación. Si usas otros valores, define también `HOMEOLIVE_DB_URL` y `HOMEOLIVE_DB_USER`. Los valores predeterminados son `jdbc:postgresql://127.0.0.1:5432/homeolive` y `homeolive_app`.
+- Ejecuta `java -jar target/homeolive-web-0.0.1-SNAPSHOT.jar` y abre http://127.0.0.1:5555/login. El perfil `postgres` sigue disponible para los comandos existentes. La conexión usa la misma configuración con el perfil predeterminado.
+- Para el VPS, define `SPRING_PROFILES_ACTIVE=prod` y usa un proxy HTTPS hacia el puerto interno 5555.
+- `mvn -Ptomcat-externo clean package` genera el WAR para desplegar como `ROOT.war` en Tomcat 10.1.
 
-## Demostración en Render
+## Pruebas
 
-1. Sube el contenido de esta carpeta a GitHub. Dockerfile y pom.xml deben quedar en la raíz del repositorio. Usa datos ficticios para la demostración.
-2. En Render crea un servicio PostgreSQL Free y elige una región. Desde PowerShell, copia el comando PSQL externo de Render y agrega `-X -f despliegue/sql/02-esquema-render.psql`. La base ya existe en Render; el script instala las tablas en esa base.
-3. Crea una cuenta de aplicación con rol administrador. Usa el bloque del paso 2 de la guía Word, conservando la lectura de HOMEOLIVE_ACCOUNT_PASSWORD. Sustituye el comando psql del bloque por el comando PSQL externo de Render con `-X -f despliegue/sql/03-crear-cuenta.psql` al final. Repite el paso para las cuentas de demostración que necesites.
-4. En Render crea un Web Service Free desde el repositorio. Elige Docker y la misma región de PostgreSQL. Usa `/login` como ruta de comprobación de salud.
-5. En Environment configura HOMEOLIVE_DB_URL como `jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require`, HOMEOLIVE_DB_USER como el usuario de la base y HOMEOLIVE_DB_PASSWORD como su contraseña. Toma estos valores del apartado Internal de Render Postgres. El Dockerfile ya activa los perfiles prod y render. Render inyecta PORT y gestiona HTTPS.
-6. Abre el enlace de Render con `/login`, entra con la cuenta de aplicación creada en el paso 3 y carga el catálogo desde Categorías y presentaciones. Registra un pedido ficticio y comprueba que sigue existiendo tras un nuevo despliegue.
-7. Antes de exponer, abre el enlace para despertar la instancia. Render Free suspende el servicio tras 15 minutos sin tráfico y la base gratuita vence a los 30 días.
+Ejecuta `mvn test`. Las pruebas de integración arrancan una instancia local
+de PostgreSQL embebido, aplican el esquema de instalación limpia y restauran
+sus propios datos ficticios entre pruebas. El primer arranque del servidor de
+pruebas usa los binarios del repositorio Maven local y no los descarga si ya
+están allí.
+
+## Despliegue en Render
+
+1. Crea el servicio PostgreSQL y ejecuta con el propietario de la base `psql -X -f despliegue/sql/02-esquema-render.psql` apuntando a esa base. Aprovisiona una cuenta de aplicación con el script 03.
+2. Crea un servicio web Docker y configura `/login` como ruta de comprobación de salud.
+3. Configura `HOMEOLIVE_DB_URL` como `jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require` y define `HOMEOLIVE_DB_USER` y `HOMEOLIVE_DB_PASSWORD` con las credenciales de PostgreSQL. El Dockerfile activa `prod,render` y toma el puerto de `PORT`.
 
 ## Verificación de correo y recuperación de contraseña
 
-Para una base PostgreSQL existente, el propietario del esquema aplica manualmente
-`despliegue/sql/05-cuenta.psql` antes de arrancar esta versión. Los dos scripts de
-instalación limpia ya incluyen el esquema de cuenta. La migración aborta si encuentra
+La migración de cuenta aborta si encuentra
 correos o usuarios duplicados tras normalizar, o si el usuario de una cuenta coincide
 con el correo de otra. El error muestra los IDs para que se pueda revisar cada cuenta.
 Al aprovisionar cuentas manualmente, comprueba también las colisiones entre correos
 y nombres de usuario.
 
-En los perfiles `prod` y `postgres` define `BREVO_API_KEY`, `EMAIL_FROM` (remitente
+Los perfiles `prod` y `postgres` requieren `BREVO_API_KEY`, `EMAIL_FROM` (remitente
 validado en Brevo) y `OTP_HMAC_SECRET` (secreto estable de al menos 32 bytes).
 `EMAIL_FROM_NAME` es opcional. Guarda las claves fuera del repositorio.
-En desarrollo sin Brevo, el envío está deshabilitado. PostgreSQL conserva
-`spring.sql.init.mode=never`; las pruebas automatizadas usan H2 y simulan Brevo.
+Con el perfil predeterminado, el envío queda deshabilitado si faltan las credenciales de Brevo.
 
 Cada cuenta existente comienza con su correo sin verificar y puede seguir iniciando
 sesión. Desde Mi cuenta se puede verificar el correo y cambiar las credenciales.

@@ -1,5 +1,8 @@
 package com.homeolive.dao.jdbc;
 
+import static com.homeolive.dao.jdbc.ValoresJdbc.intNullable;
+import static com.homeolive.dao.jdbc.ValoresJdbc.longNullable;
+
 import com.homeolive.modelo.ReglaNegocioException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,14 +30,14 @@ public class InventarioDaoJdbc {
                 FROM movimiento_inventario WHERE id_medicina_talonario = ?
                 ORDER BY creado_en DESC, id DESC LIMIT 20
                 """, (rs, fila) -> new Movimiento(rs.getString("tipo"), rs.getInt("cantidad"),
-                rs.getInt("stock_resultante"), rs.getString("motivo"), rs.getObject("id_pedido", Long.class),
-                rs.getObject("id_usuario", Long.class), rs.getObject("creado_en", LocalDateTime.class)), medicina);
+                rs.getInt("stock_resultante"), rs.getString("motivo"), longNullable(rs, "id_pedido"),
+                longNullable(rs, "id_usuario"), rs.getObject("creado_en", LocalDateTime.class)), medicina);
     }
 
     public Integer bloquearYLeerStock(long medicina) {
         return jdbc.query("""
                 SELECT stock FROM medicina_talonario WHERE id_medicina_talonario = ? FOR UPDATE
-                """, (rs, fila) -> new Seguimiento(rs.getObject(1, Integer.class)), medicina).stream().findFirst()
+                """, (rs, fila) -> new Seguimiento(intNullable(rs, 1)), medicina).stream().findFirst()
                 .orElseThrow(() -> new ReglaNegocioException("La combinación no existe.")).stock();
     }
 

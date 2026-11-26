@@ -39,7 +39,7 @@ import java.util.Map;
  * <p>Dos libros: resumen de pedidos (una fila por pedido) y resumen de ventas
  * (una fila por venta, más hoja de ventas por categoría). Ambos aceptan un
  * periodo: por omisión los últimos 30 días, o el mes y año elegidos. Los datos
- * se consultan a través de {@link PedidoModelo} (capa DAO sobre H2).</p>
+ * se consultan a través de {@link PedidoModelo} (capa DAO sobre PostgreSQL).</p>
  */
 @Component
 public class ReporteModelo {

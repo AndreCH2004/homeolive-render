@@ -54,13 +54,6 @@ public class UsuarioDaoJdbc implements UsuarioDao {
     }
 
     @Override
-    public boolean existeUsername(String username) {
-        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM usuario WHERE LOWER(TRIM(username)) = :u",
-                new MapSqlParameterSource("u", username.trim().toLowerCase(Locale.ROOT)), Integer.class);
-        return total != null && total > 0;
-    }
-
-    @Override
     public long insertar(String username, String correo, String passwordHash, Rol rol, long idEmpleado) {
         KeyHolder claves = new GeneratedKeyHolder();
         jdbc.update("""

@@ -5,6 +5,7 @@ import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.modelo.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -16,6 +17,7 @@ import static com.homeolive.controlador.PeticionesConCsrf.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Recorrido completo del negocio: vendedor → químico → gestor de envíos, por Motorizado y por courier. */
+@Sql("/pedidos-prueba.sql")
 class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
 
     @Autowired private PedidoModelo pedidos;
@@ -43,7 +45,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
                 .param("nombre", "Rosa Martínez López").param("dni", dni).param("telefono", "955 123 456")
                 .param("ubicacion", ubicacion).param("envio", envio).param("pago", "true")
                 .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                .param("producto", "Flores de Bach")
+                .param("producto", "Flores de Prueba")
                 .param("cantidad", "2");
     }
 
@@ -68,7 +70,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
         MockHttpSession quimico = entrarComo(Rol.QUIMICO_FARMACEUTICO);
         mvc.perform(get("/pedidos-pendientes").session(quimico))
                 .andExpect(content().string(containsString(pedido.codigo())))
-                .andExpect(content().string(containsString("Flores de Bach")));
+                .andExpect(content().string(containsString("Flores de Prueba")));
         mvc.perform(post("/pedidos-pendientes/" + pedido.id() + "/listo").session(quimico))
                 .andExpect(flash().attribute("mensaje", containsString("listo para envío")));
         assertThat(pedidos.obtener(pedido.id()).estado()).isEqualTo(EstadoPedido.LISTO_PARA_ENVIO);
@@ -143,7 +145,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
                         .session(vendedor))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Rosa Martínez López")))
-                .andExpect(content().string(containsString("Flores de Bach")));
+                .andExpect(content().string(containsString("Flores de Prueba")));
     }
 
     @Test
@@ -163,7 +165,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
                         .param("nombre", "Rosa Martínez").param("dni", "60000005").param("telefono", "955123456")
                         .param("ubicacion", "Lima").param("envio", "Olva")
                         .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                        .param("producto", "Flores de Bach").param("cantidad", "1"))
+                        .param("producto", "Flores de Prueba").param("cantidad", "1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("ya realizó el pago")));
 
@@ -171,7 +173,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
                         .param("nombre", "Rosa Martínez").param("dni", "60000005").param("telefono", "955123456")
                         .param("ubicacion", "Lima").param("envio", "Olva").param("pago", "true")
                         .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml")))
-                        .param("producto", "Flores de Bach").param("cantidad", "0"))
+                        .param("producto", "Flores de Prueba").param("cantidad", "0"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("al menos 1")));
 
@@ -183,7 +185,7 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
         mvc.perform(post("/registro-pedidos").session(entrarComo(Rol.VENDEDOR))
                         .param("nombre", "Rosa Martínez").param("dni", "60000006").param("telefono", "955123456")
                         .param("ubicacion", "Lima").param("envio", "Olva").param("pago", "true")
-                        .param("presentacion", "99999").param("producto", "Flores de Bach").param("cantidad", "1"))
+                        .param("presentacion", "99999").param("producto", "Flores de Prueba").param("cantidad", "1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("no existe en el catálogo")));
     }
@@ -194,14 +196,14 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
         mvc.perform(post("/registro-pedidos").session(vendedor)
                 .param("nombre", "Rosa Martínez").param("dni", "60000008").param("telefono", "955123456")
                 .param("ubicacion", "Lima").param("envio", "Motorizado").param("pago", "true")
-                .param("presentacion", String.valueOf(idPresentacion("Spirulina", "45 gr"))).param("producto", "").param("cantidad", "1")
-                .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml"))).param("producto", "Flores de Bach").param("cantidad", "2"))
+                .param("presentacion", String.valueOf(idPresentacion("Omega 3", "60 cápsulas"))).param("producto", "").param("cantidad", "1")
+                .param("presentacion", String.valueOf(idPresentacion("Flores de Bach", "30 ml"))).param("producto", "Flores de Prueba").param("cantidad", "2"))
                 .andExpect(flash().attribute("mensaje", containsString("registrado correctamente")));
 
         Pedido pedido = ultimoDe("60000008");
-        assertThat(pedido.items()).extracting(i -> i.producto()).containsExactly("Spirulina", "Flores de Bach");
-        assertThat(pedido.items()).extracting(i -> i.presentacion()).containsExactly("45 gr", "30 ml");
-        assertThat(pedido.monto()).isEqualByComparingTo("120.00");
+        assertThat(pedido.items()).extracting(i -> i.producto()).containsExactly("Omega 3", "Flores de Prueba");
+        assertThat(pedido.items()).extracting(i -> i.presentacion()).containsExactly("60 cápsulas", "30 ml");
+        assertThat(pedido.monto()).isEqualByComparingTo("133.00");
     }
 
     @Test

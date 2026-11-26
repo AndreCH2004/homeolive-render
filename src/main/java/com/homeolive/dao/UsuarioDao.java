@@ -11,7 +11,5 @@ public interface UsuarioDao {
     /** Busca por nombre de usuario o por correo, sin distinguir mayúsculas. */
     Optional<Usuario> buscarPorUsernameOCorreo(String identificador);
 
-    boolean existeUsername(String username);
-
     long insertar(String username, String correo, String passwordHash, Rol rol, long idEmpleado);
 }

@@ -2,6 +2,8 @@ package com.homeolive.controlador;
 
 import com.homeolive.acceso.Rol;
 import com.homeolive.acceso.UsuarioSesion;
+import com.homeolive.dao.ClienteDao;
+import com.homeolive.modelo.DatosCliente;
 import com.homeolive.modelo.PedidoModelo;
 import com.homeolive.modelo.ProductosModelo;
 import com.homeolive.modelo.SolicitudPedido;
@@ -37,6 +39,7 @@ class ProductosInventarioTest extends PruebaIntegracion {
             "/insumos", "/insumos/1/editar", "/insumos/1/estado", "/insumos/1/ajuste"};
 
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ClienteDao clientes;
     @Autowired private ProductosModelo productos;
     @Autowired private PedidoModelo pedidos;
     @Autowired private PlatformTransactionManager transacciones;
@@ -159,7 +162,7 @@ class ProductosInventarioTest extends PruebaIntegracion {
         productos.estadoCombinacion(producto, presentacion, true);
         long medicina = medicina(producto, presentacion);
         productos.configurarStock(medicina, true, 1, null, UsuarioSesion.de(admin).idUsuario());
-        long cliente = jdbc.queryForObject("SELECT MIN(id_cliente) FROM cliente", Long.class);
+        long cliente = clientes.insertar(new DatosCliente("Cliente de prueba", "60000011", "955123456", "Lima"));
         mvc.perform(post("/admin-pedidos").session(admin).param("cliente", "" + cliente)
                         .param("ubicacion", "Lima").param("envio", "Motorizado")
                         .param("presentacion", "" + presentacion).param("producto", PRODUCTO).param("cantidad", "1"))

@@ -1,5 +1,6 @@
 package com.homeolive.dao;
 
+import com.homeolive.pruebas.ConPostgresDePrueba;
 import com.homeolive.dao.jdbc.CatalogoDaoJdbc;
 import com.homeolive.dao.jdbc.CategoriaProductoDaoJdbc;
 import com.homeolive.dao.jdbc.PresentacionDaoJdbc;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@ConPostgresDePrueba
 @JdbcTest
 @Import({CatalogoDaoJdbc.class, CategoriaProductoDaoJdbc.class, PresentacionDaoJdbc.class})
 class CatalogoYPresentacionDaoJdbcTest {

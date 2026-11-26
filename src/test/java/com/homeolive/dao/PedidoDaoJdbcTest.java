@@ -1,5 +1,6 @@
 package com.homeolive.dao;
 
+import com.homeolive.pruebas.ConPostgresDePrueba;
 import com.homeolive.dao.jdbc.*;
 import com.homeolive.modelo.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -17,10 +19,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Pruebas de la capa DAO contra la base H2 real (schema.sql + data.sql), cada una con rollback. */
+/** Pruebas de la capa DAO contra la base PostgreSQL embebida, cada una con rollback. */
+@ConPostgresDePrueba
 @JdbcTest
 @Import({PedidoDaoJdbc.class, ClienteDaoJdbc.class, CatalogoDaoJdbc.class, CategoriaProductoDaoJdbc.class,
-        PresentacionDaoJdbc.class, EmpaquetadoDaoJdbc.class, EmpleadoDaoJdbc.class})
+        PresentacionDaoJdbc.class, EmpaquetadoDaoJdbc.class})
 class PedidoDaoJdbcTest {
 
     @Autowired private PedidoDao pedidos;
@@ -29,7 +32,7 @@ class PedidoDaoJdbcTest {
     @Autowired private PresentacionDao presentaciones;
     @Autowired private CategoriaProductoDao categorias;
     @Autowired private EmpaquetadoDao empaquetado;
-    @Autowired private EmpleadoDao empleados;
+    @Autowired private JdbcTemplate jdbc;
 
     private long idCliente;
     private ItemPedido item;
@@ -117,7 +120,7 @@ class PedidoDaoJdbcTest {
     void elCourierRegistradoSeVeEnElPedidoYSeBorraConEl() {
         long id = guardar("PED-2009", "VEN-6009", TipoEnvio.SHALOM, "Provincia", EstadoPedido.POR_CONFIRMAR,
                 LocalDateTime.of(2026, 10, 21, 15, 0));
-        long gestor = empleados.buscarIdPorDni("43458169").orElseThrow();
+        long gestor = jdbc.queryForObject("SELECT id_empleado FROM usuario WHERE username = 'gestor'", Long.class);
         empaquetado.registrar(id, TipoEnvio.SHALOM, "SHA-9384512", gestor, LocalDateTime.of(2026, 10, 21, 18, 0));
 
         assertThat(pedidos.buscarPorId(id).orElseThrow().idCourier()).isEqualTo("SHA-9384512");

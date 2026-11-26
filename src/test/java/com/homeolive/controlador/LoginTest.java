@@ -23,7 +23,7 @@ class LoginTest extends PruebaIntegracion {
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ResourceUrlProvider recursos;
-    @Value("${homeolive.demo.password}") private String claveDemo;
+    @Value("${homeolive.pruebas.password}") private String clavePrueba;
 
     @Test
     void laPantallaDeLoginPideUsuarioYContrasenaSinElegirRol() throws Exception {
@@ -51,18 +51,18 @@ class LoginTest extends PruebaIntegracion {
 
     @Test
     void conCredencialesCorrectasEntraConElRolDeSuCuenta() throws Exception {
-        MvcResult r = mvc.perform(post("/login").param("usuario", "gestor").param("clave", claveDemo))
+        MvcResult r = mvc.perform(post("/login").param("usuario", "gestor").param("clave", clavePrueba))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/inicio"))
                 .andReturn();
         UsuarioSesion usuario = UsuarioSesion.de(r.getRequest().getSession(false));
         assertThat(usuario.rol()).isEqualTo(Rol.GESTOR_ENVIOS);
-        assertThat(usuario.nombre()).isEqualTo("Jorge Palacios Nuñez");
+        assertThat(usuario.nombre()).isEqualTo("Gestor de Prueba");
     }
 
     @Test
     void tambienSePuedeEntrarConElCorreo() throws Exception {
-        mvc.perform(post("/login").param("usuario", "ADMIN@curenci.pe").param("clave", claveDemo))
+        mvc.perform(post("/login").param("usuario", "ADMIN@example.test").param("clave", clavePrueba))
                 .andExpect(redirectedUrl("/inicio"));
     }
 
@@ -74,7 +74,7 @@ class LoginTest extends PruebaIntegracion {
                 .andReturn();
         assertThat(UsuarioSesion.de(r.getRequest().getSession(false))).isNull();
 
-        mvc.perform(post("/login").param("usuario", "no.existe").param("clave", claveDemo))
+        mvc.perform(post("/login").param("usuario", "no.existe").param("clave", clavePrueba))
                 .andExpect(content().string(containsString("Usuario o contraseña incorrectos")));
     }
 
@@ -90,7 +90,7 @@ class LoginTest extends PruebaIntegracion {
     @Test
     void lasContrasenasSeGuardanConHashBcrypt() {
         java.util.List<String> claves = jdbc.queryForList("SELECT password FROM usuario", String.class);
-        assertThat(claves).hasSize(5).allSatisfy(c -> assertThat(c).startsWith("$2").isNotEqualTo(claveDemo));
+        assertThat(claves).hasSize(5).allSatisfy(c -> assertThat(c).startsWith("$2").isNotEqualTo(clavePrueba));
     }
 
     @Test

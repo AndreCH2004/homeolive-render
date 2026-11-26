@@ -1,5 +1,7 @@
 package com.homeolive.dao.jdbc;
 
+import static com.homeolive.dao.jdbc.ValoresJdbc.longNullable;
+
 import com.homeolive.dao.CatalogoDao;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -33,7 +35,7 @@ public class CatalogoDaoJdbc implements CatalogoDao {
                 ORDER BY LOWER(p.nombre_producto), p.id_producto, cp.id_presentacion
                 """, new MapSqlParameterSource("categoria", idCategoria), (rs, fila) -> new ProductoVendible(
                 rs.getLong("id_producto"), rs.getString("nombre_producto"),
-                rs.getObject("id_presentacion", Long.class), rs.getObject("medicina", Long.class)));
+                longNullable(rs, "id_presentacion"), longNullable(rs, "medicina")));
     }
 
     @Override
