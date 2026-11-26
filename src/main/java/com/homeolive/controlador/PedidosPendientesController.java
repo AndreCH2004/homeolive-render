@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** Vista pedidos-pendientes (químico farmacéutico): pedidos «en preparación». */
@@ -26,9 +27,11 @@ public class PedidosPendientesController {
     }
 
     @GetMapping("/pedidos-pendientes")
-    public String listar(Model model) {
+    public String listar(@RequestParam(defaultValue = "1") long pagina, Model model) {
+        var cola = pedidos.paginarPorEstado(EstadoPedido.EN_PREPARACION, pagina);
         model.addAttribute("vista", Vista.PEDIDOS_PENDIENTES);
-        model.addAttribute("pendientes", pedidos.listarPorEstado(EstadoPedido.EN_PREPARACION));
+        model.addAttribute("pagina", cola);
+        model.addAttribute("pendientes", cola.filas());
         return "pedidos-pendientes";
     }
 

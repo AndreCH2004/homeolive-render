@@ -86,6 +86,7 @@ public class PedidoDaoJdbc implements PedidoDao {
             """;
 
     private static final String ORDEN_RECIENTES = "p.fecha_verificacion DESC, p.id_pedido DESC";
+    private static final String ORDEN_LLEGADA = "p.fecha_verificacion ASC, p.id_pedido ASC";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -149,7 +150,13 @@ public class PedidoDaoJdbc implements PedidoDao {
     public List<Pedido> listarPorEstado(EstadoPedido estado) {
         // Los pendientes se atienden en orden de llegada: primero el más antiguo.
         return consultar("p.estado = :estado", new MapSqlParameterSource("estado", estado.name()),
-                "p.fecha_verificacion ASC, p.id_pedido ASC", 0);
+                ORDEN_LLEGADA, 0);
+    }
+
+    @Override
+    public Pagina<Pedido> paginarPorEstado(EstadoPedido estado, long pagina) {
+        return paginar("p.estado = :estado", new MapSqlParameterSource("estado", estado.name()), pagina, false,
+                ORDEN_LLEGADA);
     }
 
     @Override
@@ -318,11 +325,17 @@ public class PedidoDaoJdbc implements PedidoDao {
 
     private Pagina<Pedido> paginar(String condicion, MapSqlParameterSource params, long solicitada,
                                    boolean buscarCliente) {
+        return paginar(condicion, params, solicitada, buscarCliente, ORDEN_RECIENTES);
+    }
+
+    /** {@code orden} es siempre una constante de esta clase, nunca texto del usuario. */
+    private Pagina<Pedido> paginar(String condicion, MapSqlParameterSource params, long solicitada,
+                                   boolean buscarCliente, String orden) {
         long total = jdbc.queryForObject("SELECT COUNT(*) " + (buscarCliente ? ORIGEN_PEDIDO : "FROM pedido_verificado p")
                 + (condicion.isEmpty() ? "" : " WHERE " + condicion), params, Long.class);
         long pagina = Pagina.ajustar(solicitada, total);
         List<Pedido> filas = total == 0 ? List.of() : consultar(condicion,
-                params.addValue("desplazamiento", (pagina - 1) * Pagina.TAMANO), ORDEN_RECIENTES, Pagina.TAMANO);
+                params.addValue("desplazamiento", (pagina - 1) * Pagina.TAMANO), orden, Pagina.TAMANO);
         return new Pagina<>(filas, total, pagina);
     }
 

@@ -69,5 +69,13 @@
   <a class="button button-secondary" th:if="${pagina.numero() < pagina.ultima()}" th:href="${siguiente}" rel="next">Siguiente</a>
 </nav>
 
+<!-- Igual que «paginador», para vistas con más de una lista paginada. -->
+<nav th:fragment="paginadorDe(pag, anterior, siguiente)" th:if="${pag.ultima() > 1}"
+     class="paginador" aria-label="Paginación">
+  <a class="button button-secondary" th:if="${pag.numero() > 1}" th:href="${anterior}" rel="prev">Anterior</a>
+  <span th:text="|Página ${pag.numero()} de ${pag.ultima()} · ${pag.total()} pedidos|"></span>
+  <a class="button button-secondary" th:if="${pag.numero() < pag.ultima()}" th:href="${siguiente}" rel="next">Siguiente</a>
+</nav>
+
 </body>
 </html>

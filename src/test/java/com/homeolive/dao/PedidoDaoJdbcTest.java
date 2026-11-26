@@ -111,6 +111,30 @@ class PedidoDaoJdbcTest {
     }
 
     @Test
+    void paginaLaColaDeUnEstadoEnOrdenDeLlegadaConElTotalReal() {
+        LocalDateTime base = LocalDateTime.of(2026, 10, 1, 8, 0);
+        for (int i = 0; i < Pagina.TAMANO + 3; i++) {
+            guardar("PED-" + (3000 + i), "VEN-" + (7000 + i), TipoEnvio.MOTORIZADO, "Lima",
+                    EstadoPedido.EN_PREPARACION, base.plusMinutes(i));
+        }
+        guardar("PED-3999", "VEN-7999", TipoEnvio.OLVA, "Lima", EstadoPedido.LISTO_PARA_ENVIO, base.minusDays(1));
+
+        Pagina<Pedido> primera = pedidos.paginarPorEstado(EstadoPedido.EN_PREPARACION, 1);
+        assertThat(primera.total()).isEqualTo(Pagina.TAMANO + 3);
+        assertThat(primera.filas()).hasSize(Pagina.TAMANO);
+        assertThat(primera.filas().get(0).codigo()).isEqualTo("PED-3000");
+        assertThat(primera.filas()).allMatch(p -> p.estado() == EstadoPedido.EN_PREPARACION);
+
+        Pagina<Pedido> segunda = pedidos.paginarPorEstado(EstadoPedido.EN_PREPARACION, 2);
+        assertThat(segunda.numero()).isEqualTo(2);
+        assertThat(segunda.filas()).extracting(Pedido::codigo)
+                .containsExactly("PED-3025", "PED-3026", "PED-3027");
+
+        // Una página fuera de rango se ajusta a la última en lugar de devolver una lista vacía.
+        assertThat(pedidos.paginarPorEstado(EstadoPedido.EN_PREPARACION, 99).numero()).isEqualTo(2);
+    }
+
+    @Test
     void listaPorPeriodoIncluyendoAmbosExtremos() {
         guardar("PED-2006", "VEN-6006", TipoEnvio.MOTORIZADO, "Lima", EstadoPedido.ENTREGADO, LocalDateTime.of(2026, 3, 1, 0, 0));
         guardar("PED-2007", "VEN-6007", TipoEnvio.MOTORIZADO, "Lima", EstadoPedido.ENTREGADO, LocalDateTime.of(2026, 3, 31, 23, 59));

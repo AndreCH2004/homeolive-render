@@ -21,6 +21,9 @@ public interface PedidoDao {
 
     List<Pedido> listarPorEstado(EstadoPedido estado);
 
+    /** Cola de trabajo de un estado, en orden de llegada (primero el más antiguo). */
+    Pagina<Pedido> paginarPorEstado(EstadoPedido estado, long pagina);
+
     List<Pedido> listarPorCliente(long idCliente);
 
     List<Pedido> listarPorPeriodo(LocalDate desde, LocalDate hasta);

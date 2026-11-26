@@ -67,6 +67,10 @@ public class PedidoModelo {
         return pedidos.listarPorEstado(estado);
     }
 
+    public Pagina<Pedido> paginarPorEstado(EstadoPedido estado, long pagina) {
+        return pedidos.paginarPorEstado(estado, pagina);
+    }
+
     public List<Pedido> listarPorCliente(long idCliente) {
         return pedidos.listarPorCliente(idCliente);
     }

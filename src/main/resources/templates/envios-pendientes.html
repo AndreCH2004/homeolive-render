@@ -12,7 +12,7 @@
         <span class="section-number">01</span>
         <div><h2>Listo para envío</h2><p>Pedidos preparados y pendientes de despacho</p></div>
       </div>
-      <span class="count-pill" th:text="|${listos.size()} pedidos|">2 pedidos</span>
+      <span class="count-pill" th:text="|${paginaListos.total()} pedidos|">2 pedidos</span>
     </div>
 
     <div class="shipment-grid">
@@ -48,6 +48,9 @@
         <p>No hay pedidos listos para envío.</p>
       </section>
     </div>
+    <nav th:replace="~{fragments/componentes :: paginadorDe(${paginaListos},
+        @{/envios-pendientes(pagina=${paginaListos.numero() - 1},confirmar=${paginaConfirmar.numero()})},
+        @{/envios-pendientes(pagina=${paginaListos.numero() + 1},confirmar=${paginaConfirmar.numero()})})}"></nav>
   </section>
 
   <section class="shipping-section">
@@ -56,7 +59,7 @@
         <span class="section-number violet">02</span>
         <div><h2>Por confirmar</h2><p>Envíos courier en seguimiento</p></div>
       </div>
-      <span class="count-pill violet" th:text="|${porConfirmar.size()} pedidos|">1 pedidos</span>
+      <span class="count-pill violet" th:text="|${paginaConfirmar.total()} pedidos|">1 pedidos</span>
     </div>
 
     <section class="card">
@@ -86,6 +89,9 @@
           </tbody>
         </table>
       </div>
+      <nav th:replace="~{fragments/componentes :: paginadorDe(${paginaConfirmar},
+          @{/envios-pendientes(pagina=${paginaListos.numero()},confirmar=${paginaConfirmar.numero() - 1})},
+          @{/envios-pendientes(pagina=${paginaListos.numero()},confirmar=${paginaConfirmar.numero() + 1})})}"></nav>
     </section>
   </section>
 

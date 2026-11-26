@@ -29,11 +29,17 @@ public class EnviosPendientesController {
         this.flujo = flujo;
     }
 
+    /** Cada cola se pagina por separado: {@code pagina} para los listos y {@code confirmar} para los por confirmar. */
     @GetMapping("/envios-pendientes")
-    public String listar(Model model) {
+    public String listar(@RequestParam(defaultValue = "1") long pagina,
+                         @RequestParam(defaultValue = "1") long confirmar, Model model) {
+        var listos = pedidos.paginarPorEstado(EstadoPedido.LISTO_PARA_ENVIO, pagina);
+        var porConfirmar = pedidos.paginarPorEstado(EstadoPedido.POR_CONFIRMAR, confirmar);
         model.addAttribute("vista", Vista.ENVIOS_PENDIENTES);
-        model.addAttribute("listos", pedidos.listarPorEstado(EstadoPedido.LISTO_PARA_ENVIO));
-        model.addAttribute("porConfirmar", pedidos.listarPorEstado(EstadoPedido.POR_CONFIRMAR));
+        model.addAttribute("paginaListos", listos);
+        model.addAttribute("paginaConfirmar", porConfirmar);
+        model.addAttribute("listos", listos.filas());
+        model.addAttribute("porConfirmar", porConfirmar.filas());
         return "envios-pendientes";
     }
 

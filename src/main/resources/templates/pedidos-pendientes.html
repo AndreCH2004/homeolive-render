@@ -49,6 +49,10 @@
     </section>
   </div>
 
+  <nav th:replace="~{fragments/componentes :: paginadorDe(${pagina},
+      @{/pedidos-pendientes(pagina=${pagina.numero() - 1})},
+      @{/pedidos-pendientes(pagina=${pagina.numero() + 1})})}"></nav>
+
 </th:block>
 </body>
 </html>
