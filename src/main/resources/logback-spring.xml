@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Registro de eventos de Homeolive.
+  - Consola: siempre (Render guarda la salida estándar y la muestra en la pestaña Logs).
+  - Archivo logs/homeolive.log con rotación diaria y por tamaño: solo fuera de Render (equipo local o servidor propio).
+  Los mensajes nunca incluyen contraseñas, códigos OTP ni datos personales completos.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <property name="PATRON" value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"/>
+    <property name="CARPETA_LOGS" value="${LOG_PATH:-logs}"/>
+
+    <appender name="CONSOLA" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><pattern>${PATRON}</pattern><charset>UTF-8</charset></encoder>
+    </appender>
+
+    <appender name="ARCHIVO" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${CARPETA_LOGS}/homeolive.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- Un archivo por día (comprimido) y otro nuevo si supera 10 MB; se borran los de más de 30 días. -->
+            <fileNamePattern>${CARPETA_LOGS}/homeolive-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>10MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>500MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder><pattern>${PATRON}</pattern><charset>UTF-8</charset></encoder>
+    </appender>
+
+    <logger name="com.homeolive" level="INFO"/>
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+
+    <springProfile name="render | prod">
+        <root level="INFO"><appender-ref ref="CONSOLA"/></root>
+    </springProfile>
+    <springProfile name="!render &amp; !prod">
+        <root level="INFO">
+            <appender-ref ref="CONSOLA"/>
+            <appender-ref ref="ARCHIVO"/>
+        </root>
+    </springProfile>
+</configuration>
