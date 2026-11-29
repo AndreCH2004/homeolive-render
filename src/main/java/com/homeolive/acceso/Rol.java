@@ -22,11 +22,13 @@ public enum Rol {
     GESTOR_ENVIOS("Gestor de envíos", "gestor_envios",
             Vista.INICIO, Vista.ENVIOS_PENDIENTES),
 
+    /**
+     * Supervisa y administra. Las tareas operativas de otros roles (registrar pedidos, prepararlos y
+     * despacharlos) no forman parte de su menú ni de sus permisos.
+     */
     ADMINISTRADOR("Administrador", "administrador",
-            Vista.INICIO, Vista.ADMIN_CLIENTES, Vista.ADMIN_PEDIDOS, Vista.CATEGORIAS_PRESENTACIONES,
-            Vista.CLIENTES_PEDIDOS, Vista.RESUMEN_PEDIDOS, Vista.RESUMEN_VENTAS,
-            Vista.ENVIOS_PENDIENTES, Vista.REGISTRO_PEDIDOS, Vista.PEDIDOS_PENDIENTES, Vista.ADMIN_EMPLEADOS,
-            Vista.ADMIN_PRODUCTOS);
+            Vista.INICIO, Vista.ADMIN_CLIENTES, Vista.ADMIN_PEDIDOS, Vista.ADMIN_EMPLEADOS, Vista.ADMIN_PRODUCTOS,
+            Vista.CATEGORIAS_PRESENTACIONES, Vista.CLIENTES_PEDIDOS, Vista.RESUMEN_PEDIDOS, Vista.RESUMEN_VENTAS);
 
     private final String etiqueta;
     private final String claveBd;

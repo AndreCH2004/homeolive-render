@@ -32,6 +32,29 @@ psql -X -h 127.0.0.1 -U postgres -d homeolive -f despliegue/sql/10-corrige-unida
 La instalación limpia ya incluye esos cambios. Las cuentas y los empleados
 existentes empiezan activos. El administrador los gestiona desde Administración → Administrar empleados.
 
+### Catálogo de Facebook y pedidos de ejemplo
+
+Después de la carga inicial del catálogo (`carga-catalogo-inicial.psql`), ejecuta:
+
+```powershell
+psql -X -h 127.0.0.1 -U homeolive_app -d homeolive -f despliegue/sql/11-catalogo-facebook.psql
+psql -X -h 127.0.0.1 -U homeolive_app -d homeolive -f despliegue/sql/12-pedidos-ejemplo.psql
+```
+
+- `11` carga las fórmulas publicadas en Facebook en sus 4 categorías: Flores de Bach a S/ 70 (60 ml) y S/ 130 (120 ml) y Omega 3 a S/ 160. Homeopático y Spirulina quedan sin productos.
+- `12` agrega 20 pedidos de ejemplo con clientes ficticios (DNI 7999xxxx): entregados, por confirmar, listos para envío y en preparación.
+- Los dos son idempotentes: si se ejecutan otra vez, no duplican nada.
+
+### En Render
+
+Usa la **External Database URL** de `homeolive-db` (Render → homeolive-db → Connect). No la guardes en el repositorio.
+
+```powershell
+$env:RENDER_DB = "<External Database URL>"
+psql $env:RENDER_DB -X -f despliegue/sql/11-catalogo-facebook.psql
+psql $env:RENDER_DB -X -f despliegue/sql/12-pedidos-ejemplo.psql
+```
+
 ## Empaquetar y arrancar
 
 - `mvn clean package` genera el JAR con Tomcat embebido.

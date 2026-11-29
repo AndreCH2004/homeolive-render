@@ -1,0 +1,120 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+-- Pedidos de ejemplo para demostrar el sistema: entregados, por confirmar, listos para envío y en
+-- preparación, repartidos entre septiembre y noviembre de 2026, para que los resúmenes y reportes
+-- tengan datos.
+--
+-- Requiere 11-catalogo-facebook.psql. Usa solo productos sin seguimiento de stock, así no altera el
+-- inventario. Los clientes son ficticios (DNI 7999xxxx) y el script no hace nada si ya se cargaron.
+-- Los números de pedido y de venta salen de las mismas secuencias que usa el sistema.
+BEGIN;
+
+DO $pedidos$
+DECLARE
+    v_gestor   INT;
+    v_cliente  INT;
+    v_pedido   INT;
+    v_total    NUMERIC(10,2);
+    v_fecha    TIMESTAMP;
+    v_med      INT;
+    v_precio   NUMERIC(10,2);
+    r          RECORD;
+    item       TEXT;
+    partes     TEXT[];
+BEGIN
+    IF EXISTS (SELECT 1 FROM cliente WHERE dni_cliente LIKE '7999%') THEN
+        RAISE NOTICE 'Los pedidos de ejemplo ya estaban cargados; no se hizo ningún cambio.';
+        RETURN;
+    END IF;
+
+    SELECT e.id_empleado INTO v_gestor FROM empleado e
+    WHERE e.activo ORDER BY (e.cargo = 'gestor_envios') DESC, e.id_empleado LIMIT 1;
+    IF v_gestor IS NULL THEN
+        RAISE EXCEPTION 'No hay empleados activos para registrar los empaquetados.';
+    END IF;
+
+    -- Clientes ficticios.
+    INSERT INTO cliente (nombre_cliente, telefono_cliente, dni_cliente, ubicacion) VALUES
+        ('Lucía Fernández Ríos',     '987 201 301', '79990001', 'Lima'),
+        ('Carlos Mendoza Quispe',    '987 201 302', '79990002', 'Lima'),
+        ('Rosa Huamán Torres',       '987 201 303', '79990003', 'Provincia'),
+        ('Jorge Salazar Paredes',    '987 201 304', '79990004', 'Provincia'),
+        ('Ana Lucía Vargas León',    '987 201 305', '79990005', 'Lima'),
+        ('Miguel Ángel Castro Díaz', '987 201 306', '79990006', 'Provincia'),
+        ('Patricia Rojas Valdivia',  '987 201 307', '79990007', 'Lima'),
+        ('Diego Chávez Ramos',       '987 201 308', '79990008', 'Lima');
+
+    -- Pedidos: cliente, fecha, envío, estado, id del courier y sus ítems «producto|ml|cantidad».
+    FOR r IN
+        SELECT * FROM (VALUES
+            ('79990001', TIMESTAMP '2026-09-03 10:15', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Ansiedad|60|2']),
+            ('79990002', TIMESTAMP '2026-09-08 16:40', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['TDAH|120|1', 'Pesadillas|60|1']),
+            ('79990003', TIMESTAMP '2026-09-15 11:05', 'OLVA',       'ENTREGADO',     'OLV-2026-01184', ARRAY['Estrés|120|1']),
+            ('79990004', TIMESTAMP '2026-09-22 09:30', 'SHALOM',     'ENTREGADO',     'SHA-7781203',    ARRAY['Insomnio|60|2', 'Agotamiento|60|1']),
+            ('79990005', TIMESTAMP '2026-09-29 18:20', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Mamá y Bebé Feliz|120|1']),
+            ('79990006', TIMESTAMP '2026-10-02 12:45', 'OLVA',       'ENTREGADO',     'OLV-2026-01302', ARRAY['Autismo (TEA)|120|2']),
+            ('79990007', TIMESTAMP '2026-10-07 15:10', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Autoestima|60|1', 'Inseguridad|60|1']),
+            ('79990008', TIMESTAMP '2026-10-13 10:00', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Examen OK|60|3']),
+            ('79990001', TIMESTAMP '2026-10-18 17:35', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Ansiedad|120|1']),
+            ('79990003', TIMESTAMP '2026-10-24 09:50', 'SHALOM',     'ENTREGADO',     'SHA-7790455',    ARRAY['Depresión|120|1', 'Desapego|60|1']),
+            ('79990002', TIMESTAMP '2026-10-30 14:25', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Estimulación del Lenguaje|60|2']),
+            ('79990005', TIMESTAMP '2026-11-04 11:15', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['Belleza Femenina|60|1']),
+            ('79990004', TIMESTAMP '2026-11-10 16:05', 'OLVA',       'ENTREGADO',     'OLV-2026-01511', ARRAY['Bullying|60|1', 'Equilibrio Adolescente|60|1']),
+            ('79990007', TIMESTAMP '2026-11-16 10:40', 'MOTORIZADO', 'ENTREGADO',     NULL,             ARRAY['CalmaPet|120|1']),
+            ('79990006', TIMESTAMP '2026-11-21 13:20', 'SHALOM',     'POR_CONFIRMAR', 'SHA-7812960',    ARRAY['Tartamudez|120|1']),
+            ('79990003', TIMESTAMP '2026-11-24 09:10', 'OLVA',       'POR_CONFIRMAR', 'OLV-2026-01640', ARRAY['Irritabilidad|60|2']),
+            ('79990008', TIMESTAMP '2026-11-26 15:45', 'MOTORIZADO', 'LISTO_PARA_ENVIO', NULL,           ARRAY['Agresividad|60|1', 'Conflicto Paterno|60|1']),
+            ('79990001', TIMESTAMP '2026-11-27 11:30', 'MOTORIZADO', 'LISTO_PARA_ENVIO', NULL,           ARRAY['Victimismo|120|1']),
+            ('79990005', TIMESTAMP '2026-11-28 10:05', 'MOTORIZADO', 'EN_PREPARACION', NULL,            ARRAY['Dificultad de Aprendizaje|120|1']),
+            ('79990004', TIMESTAMP '2026-11-28 12:50', 'OLVA',       'EN_PREPARACION', NULL,            ARRAY['Agresión Íntima|60|1', 'Insomnio|120|1'])
+        ) AS t(dni, fecha, envio, estado, id_courier, items)
+    LOOP
+        SELECT id_cliente INTO v_cliente FROM cliente WHERE dni_cliente = r.dni;
+        v_fecha := r.fecha;
+
+        INSERT INTO pedido_verificado (codigo_pedido, codigo_venta, id_cliente, fecha_verificacion,
+                                       fecha_actualizacion, monto_pago, ubicacion_entrega, tipo_envio, estado)
+        SELECT 'PED-' || nextval('seq_codigo_pedido'), 'VEN-' || nextval('seq_codigo_venta'), v_cliente,
+               v_fecha, v_fecha + INTERVAL '1 day' * (CASE WHEN r.estado = 'EN_PREPARACION' THEN 0 ELSE 2 END),
+               0, c.ubicacion, r.envio, r.estado
+        FROM cliente c WHERE c.id_cliente = v_cliente
+        RETURNING id_pedido INTO v_pedido;
+
+        v_total := 0;
+        FOREACH item IN ARRAY r.items LOOP
+            partes := string_to_array(item, '|');
+            SELECT m.id_medicina_talonario, COALESCE(m.precio_unitario, cp.precio_unitario)
+              INTO v_med, v_precio
+            FROM medicina_talonario m
+            JOIN producto p USING (id_producto)
+            JOIN categoria_presentacion cp USING (id_presentacion)
+            WHERE lower(p.nombre_producto) = lower(partes[1])
+              AND cp.presentacion = partes[2]::INT AND cp.unidad_medida = 'ml'
+              AND m.stock IS NULL;
+            IF v_med IS NULL THEN
+                RAISE EXCEPTION 'No se encontró «% % ml» sin seguimiento de stock. Ejecuta antes 11-catalogo-facebook.psql.',
+                    partes[1], partes[2];
+            END IF;
+            INSERT INTO detalle_pedido (id_pedido, id_medicina_talonario, cantidad, precio_unitario_venta)
+            VALUES (v_pedido, v_med, partes[3]::INT, v_precio);
+            v_total := v_total + v_precio * partes[3]::INT;
+        END LOOP;
+
+        UPDATE pedido_verificado SET monto_pago = v_total WHERE id_pedido = v_pedido;
+
+        -- Los pedidos despachados quedan con su empaquetado, como los registra el gestor de envíos.
+        IF r.estado IN ('POR_CONFIRMAR', 'ENTREGADO') THEN
+            INSERT INTO empaquetado (fecha_empaquetado, courier, id_pedido_courier, id_empleado, id_pedido)
+            VALUES (v_fecha + INTERVAL '1 day', r.envio, r.id_courier, v_gestor, v_pedido);
+        END IF;
+    END LOOP;
+END;
+$pedidos$;
+
+COMMIT;
+
+\echo 'Pedidos de ejemplo por estado:'
+SELECT p.estado, count(*) AS pedidos, sum(p.monto_pago) AS total
+FROM pedido_verificado p JOIN cliente c USING (id_cliente)
+WHERE c.dni_cliente LIKE '7999%'
+GROUP BY p.estado ORDER BY p.estado;

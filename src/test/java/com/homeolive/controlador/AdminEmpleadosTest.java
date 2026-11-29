@@ -41,6 +41,7 @@ class AdminEmpleadosTest extends PruebaIntegracion {
         crear(admin, ROL_VENDEDOR);
         var ficha = fichaNueva();
         assertThat(ficha.cargo()).isEqualTo(ROL_VENDEDOR);
+        assertThat(ficha.rol()).isEqualTo(Rol.VENDEDOR);
         assertThat(ficha.correo()).isEqualTo("sara@example.test");
         assertThat(ficha.telefono()).isEqualTo("955 111 222");
         assertThat(ficha.activo()).isTrue();
@@ -55,7 +56,7 @@ class AdminEmpleadosTest extends PruebaIntegracion {
         var editada = fichaNueva();
         assertThat(editada.username()).isEqualTo("sara.nueva");
         assertThat(editada.correo()).isEqualTo("nuevo@example.test");
-        assertThat(editada.rol()).isEqualTo(Rol.AGENTE_FINANZAS);
+        assertThat(editada.rol()).as("el rol enviado se ignora").isEqualTo(Rol.VENDEDOR);
         assertThat(editada.cargo()).isEqualTo(ROL_VENDEDOR);
         assertThat(version(ficha.idUsuario())).isEqualTo(1);
 
@@ -76,7 +77,7 @@ class AdminEmpleadosTest extends PruebaIntegracion {
     @ValueSource(strings = {"corta", "ááááááááááááááááááááááááááááááááááááá"})
     void rechazaClavesFueraDelLimite(String clave) throws Exception {
         var admin = entrarComo(Rol.ADMINISTRADOR);
-        mvc.perform(datos(RUTA, admin, "sara", "sara@example.test", ROL_VENDEDOR, "").param("clave", clave))
+        mvc.perform(datos(RUTA, admin, "sara", "sara@example.test", "", ROL_VENDEDOR).param("clave", clave))
                 .andExpect(flash().attribute("error", containsString("72 bytes")));
         assertThat(empleados.listar()).noneMatch(f -> f.dni().equals(DNI));
     }
@@ -86,16 +87,18 @@ class AdminEmpleadosTest extends PruebaIntegracion {
         var admin = entrarComo(Rol.ADMINISTRADOR);
         var vendedor = usuarios.buscarPorUsernameOCorreo("vendedor").orElseThrow();
         for (String username : new String[]{" VENDEDOR ", " " + vendedor.correo().toUpperCase(java.util.Locale.ROOT) + " "}) {
-            mvc.perform(datos(RUTA, admin, username, "sara@example.test", ROL_VENDEDOR, "").param("clave", CLAVE))
+            mvc.perform(datos(RUTA, admin, username, "sara@example.test", "", ROL_VENDEDOR).param("clave", CLAVE))
                     .andExpect(flash().attribute("error", containsString("otra cuenta")));
         }
         jdbc.update("UPDATE usuario SET username = 'alias@example.test' WHERE id_usuario = ?", vendedor.id());
-        mvc.perform(datos(RUTA, admin, "sara", " ALIAS@example.test ", ROL_VENDEDOR, "").param("clave", CLAVE))
+        mvc.perform(datos(RUTA, admin, "sara", " ALIAS@example.test ", "", ROL_VENDEDOR).param("clave", CLAVE))
                 .andExpect(flash().attribute("error", containsString("otra cuenta")));
-        mvc.perform(datos(RUTA, admin, "sara", "inválido", ROL_VENDEDOR, "").param("clave", CLAVE))
+        mvc.perform(datos(RUTA, admin, "sara", "inválido", "", ROL_VENDEDOR).param("clave", CLAVE))
                 .andExpect(flash().attribute("error", containsString("correo válido")));
-        mvc.perform(datos(RUTA, admin, "sara", "sara@example.test", "inventado", "").param("clave", CLAVE))
-                .andExpect(flash().attribute("error", containsString("rol válido")));
+        mvc.perform(datos(RUTA, admin, "sara", "sara@example.test", "administrador", "inventado").param("clave", CLAVE))
+                .andExpect(flash().attribute("error", containsString("cargo válido")));
+        mvc.perform(datos(RUTA, admin, "sara", "sara@example.test", "administrador", "").param("clave", CLAVE))
+                .andExpect(flash().attribute("error", containsString("cargo válido")));
         assertThat(empleados.listar()).noneMatch(f -> f.dni().equals(DNI));
     }
 
@@ -106,19 +109,19 @@ class AdminEmpleadosTest extends PruebaIntegracion {
         mvc.perform(post(RUTA + "/" + id + "/estado").session(admin).param("activo", "false"))
                 .andExpect(flash().attribute("error", containsString("al menos un administrador")));
         var ficha = empleados.listar().stream().filter(f -> f.id() == id).findFirst().orElseThrow();
-        mvc.perform(edicionAdministrador(admin, ficha))
-                .andExpect(flash().attribute("error", containsString("al menos un administrador")));
-        crear(admin, "administrador");
+        mvc.perform(edicionAdministrador(admin, ficha)).andExpect(flash().attributeExists("mensaje"));
+        assertThat(empleados.listar().stream().filter(f -> f.id() == id).findFirst().orElseThrow().rol())
+                .as("intentar enviar otro rol no lo cambia").isEqualTo(Rol.ADMINISTRADOR);
+        crear(admin, "administracion");
         assertThat(fichaNueva().cargo()).isEqualTo("administracion");
+        assertThat(fichaNueva().rol()).isEqualTo(Rol.ADMINISTRADOR);
         mvc.perform(post(RUTA + "/" + id + "/estado").session(admin).param("activo", "false"))
                 .andExpect(flash().attribute("error", containsString("propia cuenta")));
-        mvc.perform(edicionAdministrador(admin, ficha))
-                .andExpect(flash().attribute("error", containsString("propio rol")));
         assertThat(version(ficha.idUsuario())).isZero();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"estado", "rol", "username"})
+    @ValueSource(strings = {"estado", "correo", "username"})
     void revocaLaSesionYLosCodigosAlCambiarCredencialesODesactivar(String cambio) throws Exception {
         var admin = entrarComo(Rol.ADMINISTRADOR);
         crear(admin, ROL_VENDEDOR);
@@ -138,8 +141,9 @@ class AdminEmpleadosTest extends PruebaIntegracion {
             estado(admin, ficha.id(), false);
         } else {
             mvc.perform(datos(RUTA + "/" + ficha.id() + "/editar", admin,
-                            cambio.equals("username") ? "sara.nueva" : "sara", ficha.correo(),
-                            cambio.equals("rol") ? "agente_finanzas" : ROL_VENDEDOR, ROL_VENDEDOR))
+                            cambio.equals("username") ? "sara.nueva" : "sara",
+                            cambio.equals("correo") ? "sara.nueva@example.test" : ficha.correo(),
+                            ROL_VENDEDOR, ROL_VENDEDOR))
                     .andExpect(flash().attributeExists("mensaje"));
         }
         assertThat(version(ficha.idUsuario())).isEqualTo(1);
@@ -209,8 +213,8 @@ class AdminEmpleadosTest extends PruebaIntegracion {
                 .param("username", usuario).param("correo", correo).param("rol", rol).param("cargo", cargo);
     }
 
-    private void crear(MockHttpSession admin, String rol) throws Exception {
-        mvc.perform(datos(RUTA, admin, " Sara ", " Sara@Example.Test ", rol, "").param("clave", CLAVE))
+    private void crear(MockHttpSession admin, String cargo) throws Exception {
+        mvc.perform(datos(RUTA, admin, " Sara ", " Sara@Example.Test ", "", cargo).param("clave", CLAVE))
                 .andExpect(redirectedUrl(RUTA)).andExpect(flash().attributeExists("mensaje"));
     }
 

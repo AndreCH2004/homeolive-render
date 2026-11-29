@@ -83,8 +83,8 @@
         <label class="field"><span>Teléfono</span><input name="telefono" maxlength="15" inputmode="tel" th:required="${creando}"/></label>
         <label class="field">
           <span>Cargo</span>
-          <select name="cargo" th:required="${!creando}">
-            <option th:if="${creando}" value="">Según el rol</option>
+          <select name="cargo" required="required">
+            <option th:if="${creando}" value="">Selecciona un cargo</option>
             <option th:each="cargo : ${cargos}" th:value="${cargo}"
                     th:text="${#strings.capitalize(#strings.replace(cargo, '_', ' '))}"></option>
           </select>
@@ -92,13 +92,9 @@
         <th:block th:if="${conCuenta}">
           <label class="field"><span>Usuario</span><input name="username" maxlength="50" required="required"/></label>
           <label class="field"><span>Correo</span><input name="correo" type="email" maxlength="200" required="required"/></label>
-          <label class="field">
-            <span>Rol de acceso</span>
-            <select name="rol" required="required">
-              <option value="">Selecciona un rol</option>
-              <option th:each="rol : ${roles}" th:value="${rol.claveBd()}" th:text="${rol.etiqueta()}"></option>
-            </select>
-          </label>
+          <p class="field-hint campo-completo" th:text="${creando}
+              ? 'El rol de acceso se asigna según el cargo.'
+              : 'El rol de acceso no se puede cambiar.'"></p>
         </th:block>
         <label class="field" th:if="${creando}">
           <span>Contraseña inicial</span>

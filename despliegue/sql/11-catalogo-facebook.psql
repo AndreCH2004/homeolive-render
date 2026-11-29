@@ -1,0 +1,110 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+-- Catálogo de Homeolive según las fórmulas publicadas en su página de Facebook (facebook.com/homeoliveperu).
+-- Requiere las migraciones 07 y 09 (o una instalación limpia).
+--
+-- Precios confirmados por el negocio:
+--   Flores de Bach  60 ml  = S/  70.00   |   120 ml = S/ 130.00
+--   Omega 3         60 cápsulas = S/ 160.00
+-- Homeopático y Spirulina quedan sin productos: Facebook no publica precios de Diabetes (Homeopático)
+-- y no muestra productos de Spirulina.
+--
+-- Es idempotente: se puede ejecutar varias veces sin duplicar nada y no sobrescribe precios ni stock
+-- que el administrador ya haya fijado. Los productos nuevos empiezan sin seguimiento de stock (NULL);
+-- el administrador puede activarlo desde «Productos e inventario».
+BEGIN;
+
+CREATE TEMP TABLE carga_facebook (
+    producto  TEXT          NOT NULL,
+    categoria TEXT          NOT NULL,
+    valor     INT           NOT NULL,
+    unidad    TEXT          NOT NULL,
+    precio    NUMERIC(10,2) NOT NULL
+) ON COMMIT DROP;
+
+-- Cada fórmula de Flores de Bach se vende en 60 ml y 120 ml.
+INSERT INTO carga_facebook (producto, categoria, valor, unidad, precio)
+SELECT f.producto, 'Flores de Bach', p.valor, 'ml', p.precio
+FROM (VALUES
+        -- Fórmulas para adultos
+        ('Ansiedad'), ('Autoestima'), ('Estrés'), ('Irritabilidad'), ('Victimismo'), ('Belleza Femenina'),
+        ('Depresión'), ('Insomnio'), ('Desapego'), ('Agotamiento'), ('Inseguridad'), ('Examen OK'),
+        ('Agresión Íntima'), ('Paz Plena'), ('Mamá y Bebé Feliz'),
+        -- Fórmulas para niños y adolescentes
+        ('TDAH'), ('Tartamudez'), ('Estimulación del Lenguaje'), ('Agresividad'), ('Autismo (TEA)'),
+        ('Bullying'), ('Equilibrio Adolescente'), ('Conflicto Paterno'), ('Pesadillas'),
+        ('Dificultad de Aprendizaje'), ('CalmaKids'),
+        -- Mascotas
+        ('CalmaPet')
+     ) AS f(producto)
+CROSS JOIN (VALUES (60, 70.00), (120, 130.00)) AS p(valor, precio);
+
+INSERT INTO carga_facebook (producto, categoria, valor, unidad, precio) VALUES
+    ('Omega', 'Omega 3', 60, 'cápsulas', 160.00);
+
+-- 1. Las cuatro categorías de la página.
+INSERT INTO categoria_producto (nombre_categoria)
+SELECT v.nombre FROM (VALUES ('Flores de Bach'), ('Homeopático'), ('Spirulina'), ('Omega 3')) AS v(nombre)
+WHERE NOT EXISTS (SELECT 1 FROM categoria_producto c WHERE lower(c.nombre_categoria) = lower(v.nombre));
+
+-- Un producto con el mismo nombre en otra categoría es un conflicto que se revisa a mano.
+DO $verificacion$
+DECLARE
+    detalle TEXT;
+BEGIN
+    SELECT string_agg(DISTINCT p.nombre_producto || ' (id ' || p.id_producto || ')', ', ') INTO detalle
+    FROM producto p
+    JOIN carga_facebook k ON lower(p.nombre_producto) = lower(k.producto)
+    JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+    WHERE p.id_categoria IS DISTINCT FROM c.id_categoria;
+    IF detalle IS NOT NULL THEN
+        RAISE EXCEPTION 'Productos ya existentes en otra categoría: %. Revísalos antes de la carga.', detalle;
+    END IF;
+END;
+$verificacion$;
+
+-- 2. Presentaciones de cada categoría (precio base de la categoría).
+INSERT INTO categoria_presentacion (id_categoria, presentacion, unidad_medida, precio_unitario)
+SELECT DISTINCT ON (c.id_categoria, k.valor, k.unidad) c.id_categoria, k.valor, k.unidad, k.precio
+FROM carga_facebook k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+ORDER BY c.id_categoria, k.valor, k.unidad, k.precio
+ON CONFLICT ON CONSTRAINT uq_presentacion DO NOTHING;
+
+-- 3. Productos (una vez cada uno).
+INSERT INTO producto (nombre_producto, id_categoria)
+SELECT DISTINCT k.producto, c.id_categoria
+FROM carga_facebook k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+WHERE NOT EXISTS (SELECT 1 FROM producto p WHERE lower(p.nombre_producto) = lower(k.producto));
+
+-- 4. Combinaciones vendibles producto-presentación con su precio.
+INSERT INTO medicina_talonario (id_producto, id_presentacion, precio_unitario)
+SELECT p.id_producto, cp.id_presentacion, k.precio
+FROM carga_facebook k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+JOIN producto p ON lower(p.nombre_producto) = lower(k.producto)
+JOIN categoria_presentacion cp ON cp.id_categoria = c.id_categoria
+    AND cp.presentacion = k.valor AND cp.unidad_medida = k.unidad
+ON CONFLICT ON CONSTRAINT uq_talonario DO NOTHING;
+
+-- Completa el precio solo donde todavía no tiene uno propio.
+UPDATE medicina_talonario m SET precio_unitario = k.precio
+FROM carga_facebook k
+JOIN categoria_producto c ON lower(c.nombre_categoria) = lower(k.categoria)
+JOIN producto p ON lower(p.nombre_producto) = lower(k.producto)
+JOIN categoria_presentacion cp ON cp.id_categoria = c.id_categoria
+    AND cp.presentacion = k.valor AND cp.unidad_medida = k.unidad
+WHERE m.id_producto = p.id_producto AND m.id_presentacion = cp.id_presentacion
+  AND m.precio_unitario IS NULL;
+
+COMMIT;
+
+\echo 'Catálogo por categoría:'
+SELECT c.nombre_categoria AS categoria, count(DISTINCT p.id_producto) AS productos,
+       count(m.id_medicina_talonario) AS combinaciones
+FROM categoria_producto c
+LEFT JOIN producto p ON p.id_categoria = c.id_categoria AND p.activo
+LEFT JOIN medicina_talonario m ON m.id_producto = p.id_producto AND m.activo
+GROUP BY c.nombre_categoria
+ORDER BY c.nombre_categoria;
