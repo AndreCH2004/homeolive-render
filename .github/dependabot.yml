@@ -1,0 +1,15 @@
+# Mantenimiento adaptativo: GitHub revisa cada semana si hay versiones nuevas de las librerías
+# Maven (Spring Boot, PostgreSQL, Apache POI…) y abre un Pull Request por cada actualización.
+version: 2
+updates:
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Lima"
+    open-pull-requests-limit: 5
+    labels: ["mantenimiento", "dependencias"]
+    commit-message:
+      prefix: "deps"
