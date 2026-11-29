@@ -55,7 +55,9 @@ class AccesoPorRolTest extends PruebaIntegracion {
             case AGENTE_FINANZAS -> Set.of(Vista.RESUMEN_VENTAS);
             case QUIMICO_FARMACEUTICO -> Set.of(Vista.PEDIDOS_PENDIENTES);
             case GESTOR_ENVIOS -> Set.of(Vista.ENVIOS_PENDIENTES);
-            case ADMINISTRADOR -> Set.of(Vista.values());
+            case ADMINISTRADOR -> Set.of(Vista.ADMIN_CLIENTES, Vista.ADMIN_PEDIDOS, Vista.ADMIN_EMPLEADOS,
+                    Vista.ADMIN_PRODUCTOS, Vista.CATEGORIAS_PRESENTACIONES, Vista.CLIENTES_PEDIDOS,
+                    Vista.RESUMEN_PEDIDOS, Vista.RESUMEN_VENTAS);
         };
         for (Vista vista : Vista.values()) {
             boolean permitido = exclusivas.contains(vista) || vista == Vista.INICIO || vista == Vista.MI_CUENTA;
@@ -137,22 +139,35 @@ class AccesoPorRolTest extends PruebaIntegracion {
     }
 
     @Test
-    void elAdministradorAccedeATodasSusVistasYEsElUnicoQueExporta() throws Exception {
+    void elAdministradorAccedeASusVistasYEsElUnicoQueExporta() throws Exception {
         MockHttpSession sesion = entrarComo(Rol.ADMINISTRADOR);
         for (String ruta : new String[]{"/inicio", "/admin-clientes", "/admin-pedidos", "/categorias-presentaciones",
-                "/clientes-pedidos", "/resumen-pedidos", "/resumen-ventas", "/envios-pendientes"}) {
+                "/clientes-pedidos", "/resumen-pedidos", "/resumen-ventas", "/admin-empleados", "/admin-productos"}) {
             mvc.perform(get(ruta).session(sesion)).andExpect(status().isOk());
         }
         mvc.perform(get("/resumen-ventas").session(sesion)).andExpect(content().string(containsString("Exportar")));
-        mvc.perform(get("/registro-pedidos").session(sesion)).andExpect(status().isOk());
-        mvc.perform(get("/pedidos-pendientes").session(sesion)).andExpect(status().isOk());
         mvc.perform(get("/inicio").session(sesion))
                 .andExpect(content().string(containsString(">VENTAS</p>")))
-                .andExpect(content().string(containsString(">LABORATORIO</p>")))
-                .andExpect(content().string(containsString(">ENVÍOS</p>")))
+                .andExpect(content().string(not(containsString(">LABORATORIO</p>"))))
+                .andExpect(content().string(not(containsString(">ENVÍOS</p>"))))
                 .andExpect(content().string(containsString(">FINANZAS</p>")))
                 .andExpect(content().string(containsString(">ADMINISTRACIÓN</p>")))
                 .andExpect(content().string(containsString(">CUENTA</p>")));
+    }
+
+    @Test
+    void elAdministradorNoHaceLasTareasOperativasDeOtrosRoles() throws Exception {
+        MockHttpSession sesion = entrarComo(Rol.ADMINISTRADOR);
+        for (String ruta : new String[]{"/registro-pedidos", "/pedidos-pendientes", "/envios-pendientes"}) {
+            mvc.perform(get(ruta).session(sesion)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/registro-pedidos").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(post("/pedidos-pendientes/1/listo").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(post("/envios-pendientes/1/entregado").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(get("/inicio").session(sesion))
+                .andExpect(content().string(not(containsString("href=\"/registro-pedidos\""))))
+                .andExpect(content().string(not(containsString("href=\"/pedidos-pendientes\""))))
+                .andExpect(content().string(not(containsString("href=\"/envios-pendientes\""))));
     }
 
     @Test

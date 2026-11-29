@@ -1,6 +1,5 @@
 package com.homeolive.controlador;
 
-import com.homeolive.acceso.Rol;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.acceso.Vista;
 import com.homeolive.modelo.EmpleadoModelo;
@@ -33,7 +32,6 @@ public class AdminEmpleadoController {
         model.addAttribute("vista", Vista.ADMIN_EMPLEADOS);
         model.addAttribute("empleados", empleados.listar());
         model.addAttribute("cargos", EmpleadoModelo.CARGOS);
-        model.addAttribute("roles", Rol.values());
         return "admin-empleados";
     }
 

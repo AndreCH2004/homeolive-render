@@ -25,19 +25,20 @@ class FlujoDePedidoIntegracionTest extends PruebaIntegracion {
     @Autowired private JdbcTemplate jdbc;
 
     @Test
-    void elAdministradorCompletaElFlujoYElEnvioQuedaRegistradoConSuEmpleado() throws Exception {
-        MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
-        mvc.perform(registro(admin, "60000009", "Lima", "Motorizado"))
+    void cadaRolHaceSuPasoYElEnvioQuedaRegistradoConElGestor() throws Exception {
+        MockHttpSession vendedor = entrarComo(Rol.VENDEDOR);
+        mvc.perform(registro(vendedor, "60000009", "Lima", "Motorizado"))
                 .andExpect(flash().attribute("mensaje", containsString("registrado correctamente")));
         Pedido pedido = ultimoDe("60000009");
-        mvc.perform(post("/pedidos-pendientes/" + pedido.id() + "/listo").session(admin))
+        mvc.perform(post("/pedidos-pendientes/" + pedido.id() + "/listo").session(entrarComo(Rol.QUIMICO_FARMACEUTICO)))
                 .andExpect(flash().attribute("mensaje", containsString("listo para envío")));
-        mvc.perform(post("/envios-pendientes/" + pedido.id() + "/entregado").session(admin)
+        MockHttpSession gestor = entrarComo(Rol.GESTOR_ENVIOS);
+        mvc.perform(post("/envios-pendientes/" + pedido.id() + "/entregado").session(gestor)
                         .param("clienteConfirmo", "on"))
                 .andExpect(flash().attribute("mensaje", containsString("entregado")));
         assertThat(pedidos.obtener(pedido.id()).estado()).isEqualTo(EstadoPedido.ENTREGADO);
         assertThat(jdbc.queryForObject("SELECT id_empleado FROM empaquetado WHERE id_pedido = ?", Long.class, pedido.id()))
-                .isEqualTo(UsuarioSesion.de(admin).idEmpleado());
+                .isEqualTo(UsuarioSesion.de(gestor).idEmpleado());
     }
 
     private MockHttpServletRequestBuilder registro(MockHttpSession sesion, String dni, String ubicacion, String envio) {

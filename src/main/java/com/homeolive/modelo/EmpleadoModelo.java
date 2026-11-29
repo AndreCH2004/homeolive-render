@@ -69,13 +69,27 @@ public class EmpleadoModelo {
         this.reloj = reloj;
     }
 
+    /**
+     * Rol de acceso que corresponde a un cargo. El rol ya no se elige en el formulario: se asigna al crear
+     * la cuenta según el cargo y después no se puede cambiar desde Administración.
+     */
+    public static String rolDeCargo(String cargo) {
+        String clave = "administracion".equals(cargo) ? Rol.ADMINISTRADOR.claveBd() : Objects.toString(cargo, "");
+        return Rol.deClaveBd(clave).map(Rol::claveBd).orElse("");
+    }
+
+    private static Datos conRol(Datos datos, String rol) {
+        return new Datos(datos.nombre(), datos.dni(), datos.telefono(), datos.cargo(), datos.username(),
+                datos.correo(), rol);
+    }
+
     public List<Ficha> listar() {
         return consultar(SELECT_EMPLEADOS + " ORDER BY e.nombre_empleado, e.id_empleado");
     }
 
     @Transactional
     public void crear(UsuarioSesion actor, Datos entrada, String clave) {
-        Datos datos = validar(entrada, true, true);
+        Datos datos = validar(conRol(entrada, rolDeCargo(entrada.cargo())), true, true);
         if (clave.codePointCount(0, clave.length()) < 12 || clave.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ReglaNegocioException("Usa una contraseña de al menos 12 caracteres y hasta 72 bytes.");
         }
@@ -107,7 +121,8 @@ public class EmpleadoModelo {
     public void editar(UsuarioSesion actor, long id, Datos entrada) {
         autorizarEscritura(actor);
         Ficha ficha = bloquearFicha(id);
-        Datos datos = validar(entrada, ficha.idUsuario() != null, false);
+        String rolActual = ficha.rol() == null ? "" : ficha.rol().claveBd();
+        Datos datos = validar(conRol(entrada, rolActual), ficha.idUsuario() != null, false);
         try {
             if (ficha.idUsuario() != null) {
                 actualizarCuenta(actor, ficha, datos);
@@ -211,10 +226,9 @@ public class EmpleadoModelo {
         String correo = CuentaServicio.normalizar(entrada.correo());
         String rol = entrada.rol();
         if (conCuenta) {
-            Rol seleccionado = Rol.deClaveBd(rol)
-                    .orElseThrow(() -> new ReglaNegocioException("Selecciona un rol válido."));
-            if (creando && cargo.isBlank()) {
-                cargo = seleccionado == Rol.ADMINISTRADOR ? "administracion" : seleccionado.claveBd();
+            if (Rol.deClaveBd(rol).isEmpty()) {
+                throw new ReglaNegocioException(creando ? "Selecciona un cargo válido."
+                        : "La cuenta no tiene un rol de acceso válido.");
             }
             if (username.isEmpty() || username.length() > 50 || username.codePoints().anyMatch(Character::isWhitespace)) {
                 throw new ReglaNegocioException("Ingresa un usuario de hasta 50 caracteres sin espacios.");
