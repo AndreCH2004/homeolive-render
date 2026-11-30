@@ -36,7 +36,11 @@ public class LimpiezaCuenta {
             fixedDelayString = "${homeolive.otp.limpieza-intervalo:PT1H}")
     public void programada() {
         try {
-            limpiar();
+            Resultado r = ejecutar();
+            // Constancia en el log (Render → Logs): solo cantidades, nunca datos de las cuentas.
+            log.info("Tarea programada LimpiezaCuenta: {} filas vencidas eliminadas "
+                            + "(otp_desafio={}, autorizacion_clave={}, limite_solicitud={}).",
+                    r.total(), r.desafios(), r.autorizaciones(), r.limites());
         } catch (RuntimeException e) {
             log.warn("No se pudo completar la limpieza de códigos vencidos.");
         }
@@ -44,12 +48,22 @@ public class LimpiezaCuenta {
 
     /** @return total de filas eliminadas */
     public int limpiar() {
+        return ejecutar().total();
+    }
+
+    private Resultado ejecutar() {
         Instant ahora = reloj.instant();
         Timestamp desafios = Timestamp.from(ahora.minus(RETENCION_DESAFIOS));
         Timestamp limites = Timestamp.from(ahora.minus(RETENCION_LIMITES));
-        int total = jdbc.update("DELETE FROM otp_desafio WHERE vence_en < ?", desafios);
-        total += jdbc.update("DELETE FROM autorizacion_clave WHERE vence_en < ?", desafios);
-        total += jdbc.update("DELETE FROM limite_solicitud WHERE ventana_inicio < ?", limites);
-        return total;
+        int d = jdbc.update("DELETE FROM otp_desafio WHERE vence_en < ?", desafios);
+        int a = jdbc.update("DELETE FROM autorizacion_clave WHERE vence_en < ?", desafios);
+        int l = jdbc.update("DELETE FROM limite_solicitud WHERE ventana_inicio < ?", limites);
+        return new Resultado(d, a, l);
+    }
+
+    private record Resultado(int desafios, int autorizaciones, int limites) {
+        int total() {
+            return desafios + autorizaciones + limites;
+        }
     }
 }
