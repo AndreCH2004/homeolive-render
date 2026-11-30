@@ -1,5 +1,7 @@
 package com.homeolive.modelo;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +21,7 @@ import java.util.Map;
 @Component
 public class ControlIntentos {
 
+    private static final Logger log = LoggerFactory.getLogger(ControlIntentos.class);
     public static final int MAXIMO = 5;
     static final int MAX_IDENTIFICADORES = 4096;
     private static final int LONGITUD_MAX_IDENTIFICADOR = 200;
@@ -82,8 +85,11 @@ public class ControlIntentos {
     @Scheduled(fixedDelay = 60_000)
     synchronized void limpiarExpirados() {
         Instant limite = Instant.now(reloj).minus(VENTANA);
-        depurar(cuentas, limite);
-        depurar(desconocidos, limite);
+        int liberados = depurar(cuentas, limite) + depurar(desconocidos, limite);
+        if (liberados > 0) {
+            // Solo la cantidad: los nombres de usuario no se escriben en el log.
+            log.info("Tarea programada ControlIntentos: {} registros de intentos vencidos liberados.", liberados);
+        }
     }
 
     private String claveAcotada(String usuario) {
@@ -91,11 +97,14 @@ public class ControlIntentos {
         return usuario.length() <= LONGITUD_MAX_IDENTIFICADOR ? usuario : null;
     }
 
-    private void depurar(Map<String, Deque<Instant>> fallos, Instant limite) {
+    /** @return cantidad de identificadores cuyo registro de fallos venció por completo */
+    private int depurar(Map<String, Deque<Instant>> fallos, Instant limite) {
+        int antes = fallos.size();
         fallos.values().removeIf(lista -> {
             depurar(lista, limite);
             return lista.isEmpty();
         });
+        return antes - fallos.size();
     }
 
     private void depurar(Deque<Instant> lista, Instant limite) {
