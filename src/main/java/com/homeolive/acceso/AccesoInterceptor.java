@@ -21,7 +21,8 @@ public class AccesoInterceptor implements HandlerInterceptor {
     private static final Set<String> RECURSOS_PUBLICOS = Set.of("/css/**", "/js/**", "/img/**");
 
     public static boolean esPublica(String ruta, String metodo) {
-        return ruta.equals("/error") || (PUBLICAS.contains(ruta) && esLecturaOFormulario(metodo));
+        return ruta.equals("/error") || (PUBLICAS.contains(ruta) && esLecturaOFormulario(metodo))
+                || (ruta.startsWith("/actuator/health") && (metodo.equals("GET") || metodo.equals("HEAD")));
     }
 
     public static boolean esCompartida(String ruta, String metodo) {

@@ -86,8 +86,14 @@ por ruta, además del tamaño de respuesta y el uso de gzip. Los resultados de l
 ## Despliegue en Render
 
 1. Crea el servicio PostgreSQL y ejecuta con el propietario de la base `psql -X -f despliegue/sql/02-esquema-render.psql` apuntando a esa base. Aprovisiona una cuenta de aplicación con el script 03.
-2. Crea un servicio web Docker y configura `/login` como ruta de comprobación de salud.
+2. Crea un servicio web Docker y configura `/actuator/health` como ruta de comprobación de salud (responde `{"status":"UP"}` si la aplicación y la base de datos están disponibles).
 3. Configura `HOMEOLIVE_DB_URL` como `jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require` y define `HOMEOLIVE_DB_USER` y `HOMEOLIVE_DB_PASSWORD` con las credenciales de PostgreSQL. El Dockerfile activa `prod,render` y toma el puerto de `PORT`.
+
+## Monitoreo y mantenimiento
+
+- **Salud**: `GET /actuator/health` (público, sin detalles). Úsalo en Render (Health Check Path) y en UptimeRobot.
+- **Logs**: en Render, pestaña *Logs* (salida estándar). En local se escribe además `logs/homeolive.log` con rotación diaria/10 MB, 30 días y tope de 500 MB (`logback-spring.xml`).
+- **Librerías**: Dependabot (`.github/dependabot.yml`) abre cada lunes un PR por cada actualización de Maven.
 
 ## Verificación de correo y recuperación de contraseña
 
