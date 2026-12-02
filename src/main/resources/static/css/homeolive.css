@@ -404,3 +404,14 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
 }
 .error-card h1 { font-size: 22px; margin: 0; }
 .error-card p { margin: 0 0 8px; color: #5b6b7a; }
+
+/* Botones con texto dentro de las acciones de una fila (p. ej. «Gestionar» / «Desactivar»):
+   la regla .row-actions button fija 31×31 px para los botones de ícono; aquí se recupera el tamaño del texto. */
+.row-actions .button { width: auto; height: auto; min-height: 36px; display: inline-flex; padding: 0 14px; white-space: nowrap; }
+.row-actions .button-ghost { color: #647d8e; border-color: #d9e8ef; background: #fff; }
+.row-actions .button-ghost:hover { color: #b63b4a; border-color: #f0d9dc; background: #fff7f7; }
+@media (max-width: 900px) {
+  .row-actions .button { min-height: 34px; padding: 0 11px; font-size: 11.5px; }
+}
+.catalogo-ayuda { margin: -6px 0 16px; padding: 10px 14px; border-radius: 10px; background: #f4fbfe; border: 1px solid #d9eef8; color: #47657a; line-height: 1.5; }
+.aviso-catalogo { display: block; margin-top: 4px; color: #b36b00; font-weight: 600; }

@@ -27,13 +27,16 @@
   <!-- ===================== Categorías ===================== -->
   <section class="card">
     <div class="table-toolbar">
-      <div th:replace="~{fragments/componentes :: buscador('tabla-categorias')}"></div>
+      <div th:replace="~{fragments/componentes :: buscadorTexto('tabla-categorias', 'Buscar categoría...')}"></div>
       <button type="button" class="button button-primary"
               th:attr="data-modal-abrir='modal-categoria',data-titulo='Nueva categoría',data-boton='Crear categoría'">
         <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>
         Nueva categoría
       </button>
     </div>
+    <p class="field-hint catalogo-ayuda">Una categoría aparece en <strong>Registro de pedidos</strong> cuando tiene al menos una
+      presentación activa con precio. Después de crearla, agrégale una presentación (tabla de abajo) y, si quieres,
+      registra sus productos en <strong>Productos e inventario</strong>.</p>
 
     <div class="table-wrap">
       <table id="tabla-categorias">
@@ -55,6 +58,7 @@
             <td class="columna-numero">
               <span class="count-pill" th:classappend="${c.presentaciones() > 0} ? 'count-pill-on' : 'count-pill-off'"
                     th:text="${c.presentaciones() == 1 ? '1 presentación' : c.presentaciones() + ' presentaciones'}">2 presentaciones</span>
+              <small class="subcell aviso-catalogo" th:if="${c.presentaciones() == 0}">No aparece al vender</small>
             </td>
             <td class="columna-numero">
               <span class="count-pill" th:classappend="${c.tieneProductos()} ? 'count-pill-on' : 'count-pill-off'"
@@ -92,7 +96,7 @@
   <!-- ===================== Presentaciones ===================== -->
   <section class="card">
     <div class="table-toolbar">
-      <div th:replace="~{fragments/componentes :: buscador('tabla-presentaciones')}"></div>
+      <div th:replace="~{fragments/componentes :: buscadorTexto('tabla-presentaciones', 'Buscar presentación o categoría...')}"></div>
       <button type="button" class="button button-primary"
               th:attr="data-modal-abrir='modal-presentacion',data-titulo='Nueva presentación',data-boton='Crear presentación'">
         <svg th:replace="~{fragments/iconos :: icono('plus', 17)}"></svg>

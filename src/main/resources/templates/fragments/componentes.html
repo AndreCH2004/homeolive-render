@@ -24,6 +24,11 @@
   <input type="text" placeholder="Buscar por nombre, DNI o número..." th:attr="data-filtro=${tabla}"/>
 </div>
 
+<div th:fragment="buscadorTexto(tabla, texto)" class="search-box">
+  <svg th:replace="~{fragments/iconos :: icono('search', 18)}"></svg>
+  <input type="text" th:placeholder="${texto}" th:attr="data-filtro=${tabla},aria-label=${texto}"/>
+</div>
+
 <div th:fragment="busquedaServidor" class="search-box">
   <svg th:replace="~{fragments/iconos :: icono('search', 18)}"></svg>
   <input type="search" name="q" aria-label="Buscar" placeholder="Buscar por nombre, DNI o número..."
