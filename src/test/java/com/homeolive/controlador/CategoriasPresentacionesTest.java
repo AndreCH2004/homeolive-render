@@ -47,6 +47,34 @@ class CategoriasPresentacionesTest extends PruebaIntegracion {
     }
 
     @Test
+    void unaCategoriaNuevaSinPresentacionesAvisaQueNoApareceAlVenderHastaTenerUna() throws Exception {
+        MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
+        mvc.perform(post(RUTA + "/categorias").session(admin).param("nombre", "Aceites Esenciales"))
+                .andExpect(redirectedUrl(RUTA));
+        long id = idCategoria("Aceites Esenciales");
+
+        mvc.perform(get(RUTA).session(admin))
+                .andExpect(content().string(containsString("No aparece al vender")))
+                .andExpect(content().string(containsString("Buscar categoría...")));
+        mvc.perform(get("/catalogo").session(entrarComo(Rol.VENDEDOR)))
+                .andExpect(content().string(not(containsString("Aceites Esenciales"))));
+
+        mvc.perform(post(RUTA + "/presentaciones").session(admin).param("categoria", String.valueOf(id))
+                        .param("valor", "10").param("unidad", "ml").param("precio", "25.00"))
+                .andExpect(flash().attribute("mensaje", containsString("creada")));
+        mvc.perform(get("/catalogo").session(entrarComo(Rol.VENDEDOR)))
+                .andExpect(content().string(containsString("Aceites Esenciales")));
+    }
+
+    @Test
+    void laPaginaDeProductosUsaUnBuscadorPropioYBotonesDeAccionConTexto() throws Exception {
+        mvc.perform(get("/admin-productos").session(entrarComo(Rol.ADMINISTRADOR)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Buscar producto o categoría...")))
+                .andExpect(content().string(not(containsString("Buscar por nombre, DNI o número..."))));
+    }
+
+    @Test
     void creaEditaYEliminaUnaCategoria() throws Exception {
         MockHttpSession admin = entrarComo(Rol.ADMINISTRADOR);
         mvc.perform(post(RUTA + "/categorias").session(admin).param("nombre", "Aceites Esenciales"))
