@@ -32,9 +32,18 @@ public class CatalogoModelo {
         Presentacion primera = grupo.get(0);
         var porId = grupo.stream().collect(Collectors.toMap(Presentacion::id, Function.identity()));
         var productos = new LinkedHashMap<Long, Catalogo.Producto>();
+        var sinCombinaciones = catalogo.productosSinCombinaciones(primera.idCategoria());
         for (var fila : catalogo.listarProductosVendibles(primera.idCategoria())) {
             var producto = productos.computeIfAbsent(fila.id(), id ->
                     new Catalogo.Producto(id, fila.nombre(), new ArrayList<>()));
+            if (sinCombinaciones.contains(fila.id())) {
+                // Producto recién creado sin presentaciones configuradas: se ofrece con todas las de su
+                // categoría al precio de la presentación; la combinación se crea al registrar el pedido.
+                if (producto.presentaciones().isEmpty()) {
+                    grupo.forEach(p -> producto.presentaciones().add(opcion(p, null)));
+                }
+                continue;
+            }
             if (fila.idPresentacion() != null && porId.containsKey(fila.idPresentacion())) {
                 // El producto se vende a su precio propio o, si no tiene, al de la presentación.
                 Presentacion p = porId.get(fila.idPresentacion());

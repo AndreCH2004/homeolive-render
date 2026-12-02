@@ -49,13 +49,14 @@ class ProductosInventarioTest extends PruebaIntegracion {
         var admin = entrarComo(Rol.ADMINISTRADOR);
         long presentacion = idPresentacion("Flores de Bach", "30 ml");
         long categoria = categoria(presentacion);
-        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria))
+        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria)
+                        .param("presentacion", "" + presentacion))
                 .andExpect(flash().attributeExists("mensaje"));
         long id = idProducto();
         mvc.perform(post(RUTA).session(admin).param("nombre", "producto de prueba").param("categoria", "" + categoria))
                 .andExpect(flash().attribute("error", containsString("Ya existe")));
-        mvc.perform(get("/catalogo").session(admin))
-                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Flores de Bach')].productos[*].presentaciones[*].id").isEmpty());
+        assertThat(productos.combinaciones(id)).filteredOn(c -> c.id() != null)
+                .singleElement().satisfies(c -> assertThat(c.idPresentacion()).isEqualTo(presentacion));
 
         cambiarCombinacion(admin, id, presentacion, true);
         long medicina = medicina(id, presentacion);
@@ -93,7 +94,7 @@ class ProductosInventarioTest extends PruebaIntegracion {
         rechazarVenta(vendedor, presentacion, "Texto libre");
         rechazarVenta(vendedor, idPresentacion("Spirulina", "45 gr"), "Texto libre");
         rechazarVenta(vendedor, presentacion, "");
-        rechazarVenta(vendedor, presentacion, PRODUCTO);
+        rechazarVenta(vendedor, idPresentacion("Spirulina", "45 gr"), PRODUCTO);
 
         productos.estadoCombinacion(id, presentacion, true);
         rechazarVenta(vendedor, idPresentacion("Spirulina", "45 gr"), PRODUCTO);
@@ -292,6 +293,73 @@ class ProductosInventarioTest extends PruebaIntegracion {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(RUTA + sufijo).session(admin))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    void alCrearElProductoSeEligeTamanoYPrecioYApareceAlVenderConEsePrecio() throws Exception {
+        var admin = entrarComo(Rol.ADMINISTRADOR);
+        var vendedor = entrarComo(Rol.VENDEDOR);
+        long presentacion = idPresentacion("Flores de Bach", "30 ml");
+        long categoria = categoria(presentacion);
+
+        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria)
+                        .param("precio", "55.50"))
+                .andExpect(flash().attribute("error", containsString("Elige la presentación")));
+        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria)
+                        .param("presentacion", "" + idPresentacion("Spirulina", "45 gr")))
+                .andExpect(flash().attribute("error", containsString("presentación activa")));
+        assertThat(productos.productos()).noneMatch(p -> p.nombre().equals(PRODUCTO));
+
+        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria)
+                        .param("presentacion", "" + presentacion).param("precio", "55.50"))
+                .andExpect(flash().attributeExists("mensaje"))
+                .andExpect(redirectedUrl(RUTA + "?producto=" + idProducto()));
+        long id = idProducto();
+        assertThat(combinacion(id, presentacion).precio()).isEqualByComparingTo("55.50");
+        mvc.perform(get("/catalogo").session(vendedor))
+                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Flores de Bach')].productos[?(@.nombre == '"
+                        + PRODUCTO + "')].presentaciones[*].precio", hasItem(55.5)));
+        mvc.perform(venta(vendedor, presentacion, PRODUCTO)).andExpect(flash().attributeExists("mensaje"));
+    }
+
+    @Test
+    void sinElegirTamanoSeHabilitanTodasLasPresentacionesDeLaCategoria() throws Exception {
+        var admin = entrarComo(Rol.ADMINISTRADOR);
+        long presentacion = idPresentacion("Flores de Bach", "30 ml");
+        mvc.perform(post(RUTA).session(admin).param("nombre", PRODUCTO).param("categoria", "" + categoria(presentacion)))
+                .andExpect(flash().attributeExists("mensaje"));
+        var combinaciones = productos.combinaciones(idProducto());
+        assertThat(combinaciones).isNotEmpty().allMatch(c -> c.id() != null && c.activa());
+    }
+
+    @Test
+    void unProductoAntiguoSinCombinacionesSeVendeConLasPresentacionesDeSuCategoria() throws Exception {
+        var vendedor = entrarComo(Rol.VENDEDOR);
+        long presentacion = idPresentacion("Flores de Bach", "30 ml");
+        long id = crearProducto(presentacion);
+        assertThat(productos.combinaciones(id)).allMatch(c -> c.id() == null);
+
+        mvc.perform(get("/catalogo").session(vendedor))
+                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Flores de Bach')].productos[?(@.nombre == '"
+                        + PRODUCTO + "')].presentaciones[*].id", hasItem((int) presentacion)))
+                .andExpect(jsonPath("$.categorias[?(@.nombre == 'Flores de Bach')].productos[?(@.nombre == '"
+                        + PRODUCTO + "')].presentaciones[*].precio", hasItem(42.0)));
+        mvc.perform(venta(vendedor, presentacion, PRODUCTO)).andExpect(flash().attributeExists("mensaje"));
+        assertThat(combinacion(id, presentacion).id()).isNotNull();
+        assertThat(combinacion(id, presentacion).activa()).isTrue();
+    }
+
+    @Test
+    void gestionarLlevaALaSeccionDeGestionYElModalPermiteElegirTamanoYPrecio() throws Exception {
+        var admin = entrarComo(Rol.ADMINISTRADOR);
+        long id = crearProducto(idPresentacion("Flores de Bach", "30 ml"));
+        mvc.perform(get(RUTA).session(admin))
+                .andExpect(content().string(containsString("producto=" + id + "#gestion-producto")))
+                .andExpect(content().string(containsString("name=\"presentacion\"")))
+                .andExpect(content().string(containsString("name=\"precio\"")))
+                .andExpect(content().string(containsString("data-categoria=")));
+        mvc.perform(get(RUTA).session(admin).param("producto", "" + id))
+                .andExpect(content().string(containsString("id=\"gestion-producto\"")));
     }
 
     private long categoria(long presentacion) {

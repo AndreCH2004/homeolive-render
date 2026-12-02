@@ -75,7 +75,37 @@ public class CatalogoDaoJdbc implements CatalogoDao {
 
     @Override
     public long obtenerOCrearMedicina(String nombreProducto, long idPresentacion) {
-        long idProducto = obtenerOCrearProducto(nombreProducto);
+        return obtenerOCrearCombinacion(obtenerOCrearProducto(nombreProducto), idPresentacion);
+    }
+
+    @Override
+    public java.util.Set<Long> productosSinCombinaciones(long idCategoria) {
+        return new java.util.HashSet<>(jdbc.queryForList("""
+                SELECT p.id_producto FROM producto p
+                WHERE p.id_categoria = :categoria AND p.activo
+                  AND NOT EXISTS (SELECT 1 FROM medicina_talonario m WHERE m.id_producto = p.id_producto)
+                """, new MapSqlParameterSource("categoria", idCategoria), Long.class));
+    }
+
+    @Override
+    public Optional<ProductoVendible> buscarProductoSinCombinaciones(long idPresentacion, String nombre) {
+        return jdbc.query("""
+                SELECT p.id_producto, p.nombre_producto, cp.precio_unitario
+                FROM categoria_presentacion cp
+                JOIN categoria_producto c ON c.id_categoria = cp.id_categoria AND c.activo
+                JOIN producto p ON p.id_categoria = cp.id_categoria AND p.activo
+                WHERE cp.id_presentacion = :presentacion AND cp.activo
+                  AND LOWER(p.nombre_producto) = LOWER(:nombre)
+                  AND NOT EXISTS (SELECT 1 FROM medicina_talonario m WHERE m.id_producto = p.id_producto)
+                ORDER BY p.id_producto
+                """, new MapSqlParameterSource("presentacion", idPresentacion).addValue("nombre", nombre),
+                (rs, fila) -> new ProductoVendible(rs.getLong(1), rs.getString(2), idPresentacion, null,
+                        rs.getBigDecimal(3)))
+                .stream().findFirst();
+    }
+
+    @Override
+    public long obtenerOCrearCombinacion(long idProducto, long idPresentacion) {
         Optional<Long> existente = buscarMedicina(idProducto, idPresentacion);
         if (existente.isPresent()) {
             return existente.get();

@@ -17,4 +17,16 @@ public interface CatalogoDao {
 
     /** Crea la combinación para el producto implícito de una categoría sin productos activos. */
     long obtenerOCrearMedicina(String nombreProducto, long idPresentacion);
+
+    /**
+     * Productos activos de la categoría que aún no tienen ninguna combinación (ni activa ni deshabilitada):
+     * se venden con todas las presentaciones activas de su categoría al precio de la presentación.
+     */
+    java.util.Set<Long> productosSinCombinaciones(long idCategoria);
+
+    /** Producto activo de la categoría de la presentación, con ese nombre y sin ninguna combinación. */
+    Optional<ProductoVendible> buscarProductoSinCombinaciones(long idPresentacion, String nombre);
+
+    /** Crea (o devuelve) la combinación producto × presentación. */
+    long obtenerOCrearCombinacion(long idProducto, long idPresentacion);
 }

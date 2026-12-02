@@ -415,3 +415,7 @@ code { padding: 6px 8px; color: #27516b; border-radius: 7px; background: #eff5f8
 }
 .catalogo-ayuda { margin: -6px 0 16px; padding: 10px 14px; border-radius: 10px; background: #f4fbfe; border: 1px solid #d9eef8; color: #47657a; line-height: 1.5; }
 .aviso-catalogo { display: block; margin-top: 4px; color: #b36b00; font-weight: 600; }
+
+.gestion-producto { scroll-margin-top: 16px; border: 2px solid #9fd3ea; }
+.gestion-producto .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-panel .catalogo-ayuda { margin: 8px 0 14px; }

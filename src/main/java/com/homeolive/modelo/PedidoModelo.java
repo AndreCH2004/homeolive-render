@@ -268,6 +268,12 @@ public class PedidoModelo {
             if (registrado.isPresent()) {
                 return registrado.get();
             }
+            var nuevo = catalogo.buscarProductoSinCombinaciones(presentacion.id(), nombre);
+            if (nuevo.isPresent()) {
+                long medicina = catalogo.obtenerOCrearCombinacion(nuevo.get().id(), presentacion.id());
+                return new CatalogoDao.ProductoVendible(nuevo.get().id(), nuevo.get().nombre(), presentacion.id(),
+                        medicina, nuevo.get().precio());
+            }
         }
         if (nombre.equalsIgnoreCase(categoria)
                 && catalogo.permiteProductoDeCategoria(presentacion.idCategoria(), presentacion.id(), categoria)) {
