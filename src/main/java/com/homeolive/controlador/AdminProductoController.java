@@ -3,6 +3,7 @@ package com.homeolive.controlador;
 import com.homeolive.acceso.UsuarioSesion;
 import com.homeolive.acceso.Vista;
 import com.homeolive.modelo.CategoriaProductoModelo;
+import com.homeolive.modelo.PresentacionModelo;
 import com.homeolive.modelo.ProductosModelo;
 import com.homeolive.modelo.ReglaNegocioException;
 import jakarta.servlet.http.HttpSession;
@@ -23,10 +24,13 @@ public class AdminProductoController {
 
     private final ProductosModelo productos;
     private final CategoriaProductoModelo categorias;
+    private final PresentacionModelo presentaciones;
 
-    public AdminProductoController(ProductosModelo productos, CategoriaProductoModelo categorias) {
+    public AdminProductoController(ProductosModelo productos, CategoriaProductoModelo categorias,
+                                   PresentacionModelo presentaciones) {
         this.productos = productos;
         this.categorias = categorias;
+        this.presentaciones = presentaciones;
     }
 
     @GetMapping
@@ -36,6 +40,7 @@ public class AdminProductoController {
         var listado = productos.productos();
         model.addAttribute("productos", listado);
         model.addAttribute("categorias", categorias.listar(null));
+        model.addAttribute("presentaciones", presentaciones.listar());
         model.addAttribute("insumos", productos.insumos());
         listado.stream().filter(p -> producto != null && p.id() == producto).findFirst().ifPresent(p -> {
             model.addAttribute("seleccionado", p);
@@ -51,8 +56,17 @@ public class AdminProductoController {
     }
 
     @PostMapping
-    public String crear(@RequestParam String nombre, @RequestParam long categoria, RedirectAttributes avisos) {
-        return guardar(avisos, null, () -> productos.guardarProducto(null, nombre, categoria));
+    public String crear(@RequestParam String nombre, @RequestParam long categoria,
+                        @RequestParam(required = false) Long presentacion,
+                        @RequestParam(defaultValue = "") String precio, RedirectAttributes avisos) {
+        try {
+            long id = productos.crearProducto(nombre, categoria, presentacion, precio);
+            avisos.addFlashAttribute("mensaje", "Producto creado. Ya aparece en Registro de pedidos.");
+            avisos.addAttribute("producto", id);
+        } catch (ReglaNegocioException e) {
+            avisos.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin-productos";
     }
 
     @PostMapping("/{id}/editar")

@@ -24,7 +24,7 @@
                     th:text="${p.activo()} ? 'Activo' : 'Inactivo'"></span></td>
           <td class="columna-acciones">
             <div class="row-actions">
-              <a class="button button-secondary" th:href="@{/admin-productos(producto=${p.id()})}">Gestionar</a>
+              <a class="button button-secondary" th:href="@{/admin-productos#gestion-producto(producto=${p.id()})}">Gestionar</a>
               <form method="post" th:action="@{/admin-productos/{id}/estado(id=${p.id()})}">
                 <input th:replace="~{fragments/csrf :: campo}"/>
                 <input type="hidden" name="activo" th:value="${!p.activo()}"/>
@@ -53,18 +53,32 @@
         <input th:replace="~{fragments/csrf :: campo}"/>
         <div class="modal-fields">
           <label class="field"><span>Nombre</span><input name="nombre" required maxlength="100"/></label>
-          <label class="field"><span>Categoría</span><select name="categoria" required>
+          <label class="field"><span>Categoría</span><select name="categoria" required
+                  data-filtra-presentaciones="nuevo-producto-presentacion">
             <option value="">Selecciona categoría</option>
             <option th:each="c : ${categorias}" th:value="${c.id()}" th:text="${c.nombre()}"></option>
           </select></label>
+          <label class="field"><span>Presentación (tamaño)</span>
+            <select name="presentacion" id="nuevo-producto-presentacion" data-precio-destino="nuevo-producto-precio">
+              <option value="">Todas las de la categoría</option>
+              <option th:each="pr : ${presentaciones}" th:value="${pr.id()}"
+                      th:attr="data-categoria=${pr.idCategoria()},data-precio=${#numbers.formatDecimal(pr.precio(), 1, 2, 'POINT')}"
+                      th:text="|${pr.etiqueta()} — S/ ${#numbers.formatDecimal(pr.precio(), 1, 2, 'POINT')}|"></option>
+            </select></label>
+          <label class="field"><span>Precio propio S/ (opcional)</span>
+            <input name="precio" id="nuevo-producto-precio" inputmode="decimal" maxlength="12"
+                   placeholder="Usa el precio de la presentación"/></label>
         </div>
+        <p class="field-hint catalogo-ayuda">Si no eliges presentación, el producto se habilita con todos los tamaños de su
+          categoría a su precio. Para un precio distinto, elige el tamaño y escribe el precio.</p>
         <div class="modal-actions"><button class="button button-primary" type="submit">Crear producto</button></div>
       </form>
     </div>
   </div>
 
-  <section class="card" th:if="${seleccionado != null}">
-    <div class="section-heading"><h2 th:text="${seleccionado.nombre()}"></h2></div>
+  <section class="card gestion-producto" id="gestion-producto" th:if="${seleccionado != null}">
+    <div class="section-heading"><h2 th:text="|Gestionar: ${seleccionado.nombre()}|"></h2>
+      <a class="button button-ghost" th:href="@{/admin-productos}">Cerrar</a></div>
     <form class="formulario-seccion" method="post" th:action="@{/admin-productos/{id}/editar(id=${seleccionado.id()})}">
       <input th:replace="~{fragments/csrf :: campo}"/>
       <div class="modal-fields">

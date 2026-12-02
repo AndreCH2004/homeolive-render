@@ -4,9 +4,12 @@ import static com.homeolive.dao.jdbc.ValoresJdbc.intNullable;
 import static com.homeolive.dao.jdbc.ValoresJdbc.longNullable;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.PreparedStatement;
 import java.util.List;
 
 @Repository
@@ -54,8 +57,16 @@ public class ProductosDaoJdbc {
                 """, Boolean.class, nombre, excluir));
     }
 
-    public void crearProducto(String nombre, long categoria) {
-        jdbc.update("INSERT INTO producto (nombre_producto, id_categoria) VALUES (?, ?)", nombre, categoria);
+    public long crearProducto(String nombre, long categoria) {
+        KeyHolder claves = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(
+                    "INSERT INTO producto (nombre_producto, id_categoria) VALUES (?, ?)", new String[]{"id_producto"});
+            ps.setString(1, nombre);
+            ps.setLong(2, categoria);
+            return ps;
+        }, claves);
+        return ClavesGeneradas.id(claves, "id_producto");
     }
 
     public int editarProducto(long id, String nombre, long categoria) {

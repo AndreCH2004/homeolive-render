@@ -170,6 +170,42 @@
   $$('[data-modal-abrir]').forEach(function (boton) {
     boton.addEventListener('click', function () { abrirModal(boton); });
   });
+
+  /* ---------- Nuevo producto: presentaciones de la categoría elegida ---------- */
+  $$('[data-filtra-presentaciones]').forEach(function (categoria) {
+    var destino = document.getElementById(categoria.getAttribute('data-filtra-presentaciones'));
+    if (!destino) { return; }
+    var precio = document.getElementById(destino.getAttribute('data-precio-destino') || '');
+    var filtrar = function () {
+      var valor = categoria.value;
+      $$('option[data-categoria]', destino).forEach(function (op) {
+        var visible = !!valor && op.getAttribute('data-categoria') === valor;
+        op.hidden = !visible;
+        op.disabled = !visible;
+      });
+      var elegida = destino.options[destino.selectedIndex];
+      if (elegida && elegida.disabled) { destino.value = ''; }
+      if (precio) {
+        var actual = destino.options[destino.selectedIndex];
+        precio.placeholder = actual && actual.dataset.precio
+          ? 'Vacío = S/ ' + actual.dataset.precio : 'Primero elige el tamaño';
+        precio.disabled = !destino.value;
+        if (!destino.value) { precio.value = ''; }
+      }
+    };
+    categoria.addEventListener('change', filtrar);
+    destino.addEventListener('change', filtrar);
+    if (categoria.form) {
+      categoria.form.addEventListener('reset', function () { window.setTimeout(filtrar, 0); });
+    }
+    filtrar();
+  });
+
+  /* ---------- Gestionar producto: llevar la vista a la sección de gestión ---------- */
+  var gestion = document.getElementById('gestion-producto');
+  if (gestion) {
+    window.setTimeout(function () { gestion.scrollIntoView({ block: 'start' }); }, 0);
+  }
   $$('.modal-backdrop').forEach(function (modal) {
     modal.addEventListener('mousedown', function (e) { if (e.target === modal) { cerrarModal(modal); } });
     $$('[data-modal-cerrar]', modal).forEach(function (b) { b.addEventListener('click', function () { cerrarModal(modal); }); });

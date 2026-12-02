@@ -1,5 +1,6 @@
 package com.homeolive.modelo;
 
+import com.homeolive.dao.PresentacionDao;
 import com.homeolive.dao.jdbc.InventarioDaoJdbc;
 import com.homeolive.dao.jdbc.ProductosDaoJdbc;
 import org.springframework.dao.DuplicateKeyException;
@@ -15,12 +16,14 @@ public class ProductosModelo {
     private final ProductosDaoJdbc datos;
     private final InventarioDaoJdbc inventario;
     private final CategoriaProductoModelo categorias;
+    private final PresentacionDao presentaciones;
 
     public ProductosModelo(ProductosDaoJdbc datos, InventarioDaoJdbc inventario,
-                           CategoriaProductoModelo categorias) {
+                           CategoriaProductoModelo categorias, PresentacionDao presentaciones) {
         this.datos = datos;
         this.inventario = inventario;
         this.categorias = categorias;
+        this.presentaciones = presentaciones;
     }
 
     public List<ProductosDaoJdbc.Producto> productos() {
@@ -39,8 +42,41 @@ public class ProductosModelo {
         return datos.insumos();
     }
 
+    /**
+     * Crea el producto y lo deja listo para vender: con la presentación elegida (y su precio propio, si se
+     * indica) o, si no se elige ninguna, con todas las presentaciones activas de su categoría.
+     */
     @Transactional
-    public void guardarProducto(Long id, String nombre, long categoria) {
+    public long crearProducto(String nombre, long categoria, Long presentacion, String precioTexto) {
+        boolean conPrecio = precioTexto != null && !precioTexto.isBlank();
+        if (conPrecio && presentacion == null) {
+            throw new ReglaNegocioException("Elige la presentación (tamaño) para fijar su precio.");
+        }
+        BigDecimal precio = conPrecio ? PresentacionModelo.validarPrecio(precioTexto) : null;
+        if (presentacion != null && presentaciones.buscarPorId(presentacion)
+                .filter(p -> p.activa() && p.idCategoria() == categoria).isEmpty()) {
+            throw new ReglaNegocioException("Selecciona una presentación activa de la categoría del producto.");
+        }
+        long id = guardarProducto(null, nombre, categoria);
+        var habilitables = datos.combinaciones(id).stream().filter(ProductosDaoJdbc.Combinacion::habilitable).toList();
+        if (presentacion == null) {
+            habilitables.forEach(c -> datos.crearCombinacion(id, c.idPresentacion()));
+            return id;
+        }
+        if (habilitables.stream().noneMatch(c -> c.idPresentacion() == presentacion)) {
+            throw new ReglaNegocioException("Selecciona una presentación activa de la categoría del producto.");
+        }
+        datos.crearCombinacion(id, presentacion);
+        if (precio != null) {
+            datos.combinaciones(id).stream()
+                    .filter(c -> c.id() != null && c.idPresentacion() == presentacion).findFirst()
+                    .ifPresent(c -> datos.fijarPrecio(c.id(), precio));
+        }
+        return id;
+    }
+
+    @Transactional
+    public long guardarProducto(Long id, String nombre, long categoria) {
         String limpio = Validaciones.producto(nombre, "");
         if (limpio.isEmpty()) {
             throw new ReglaNegocioException("El nombre del producto es obligatorio.");
@@ -54,10 +90,10 @@ public class ProductosModelo {
         }
         try {
             if (id == null) {
-                datos.crearProducto(limpio, categoria);
-            } else {
-                comprobarActualizado(datos.editarProducto(id, limpio, categoria), "El producto no existe.");
+                return datos.crearProducto(limpio, categoria);
             }
+            comprobarActualizado(datos.editarProducto(id, limpio, categoria), "El producto no existe.");
+            return id;
         } catch (DuplicateKeyException e) {
             throw new ReglaNegocioException(duplicado);
         }
